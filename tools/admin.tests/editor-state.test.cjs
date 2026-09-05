@@ -473,3 +473,13 @@ test('assistant keeps suggestion details collapsed and summarizes estimates outs
   vm.runInContext('renderEconomyAssistant()', context);
   assert.equal(document.getElementById('economyAssistantSuggestions').open, true);
 });
+
+
+test('wizard reveals and focuses an incomplete optional wording field', () => {
+  const details = { open: false }; let focused = false;
+  const input = { value: '', closest: selector => selector === 'details' ? details : { querySelector: () => ({ textContent: 'Currency name' }) }, focus() { focused = true; } };
+  const context = vm.createContext({ wizardStep: 2, wizardProfileFields: { currencyName: 'wizardCurrencyName' }, document: { getElementById: () => input } });
+  run(context, 'function validateWizardStep(', 'function buildWizardProfile(');
+  assert.match(vm.runInContext('validateWizardStep()', context), /Currency name/);
+  assert.equal(details.open, true); assert.equal(focused, true);
+});

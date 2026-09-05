@@ -159,10 +159,22 @@ currency names plus the core interface colors and chat command names. Stable
 data keys remain unchanged. CircuitOS platform attribution remains fixed outside
 the editable profile.
 
-When no live profile exists, the editor opens the Game Profile screen as a
-first-run step. After saving the profile, connect your Twitch account from the
-Twitch screen to create the channel-point reward and go live. See
-`docs/installation-and-updates.md` for the complete workflow.
+For a new installation, the setup wizard lets you choose a starting catalog, name
+your game and redemption, add starter items, and review the result. Optional
+wording fields keep their defaults until you expand them. You can change those
+names later in Game Profile. New blank games use Scrap for their in-game currency;
+existing profiles retain their configured name. This currency is separate from
+the Twitch channel points viewers spend to redeem a pull.
+
+Enabling a profile for rewards does not confirm that Twitch is connected or that
+OBS is displaying the overlay. Check Twitch connection and reward setup separately,
+then verify a real redemption. The stream setup guide can be expanded when needed
+and remembers your preference. See `docs/installation-and-updates.md` for the workflow.
+
+In Overlay Editor, use the sample states to check appearance, then copy the profile's
+overlay file path into an OBS Browser Source with Local file enabled. Set the source
+to 1920 by 300. The editor preview does not verify OBS or Twitch; confirm the reveal
+in your actual scene after saving your overlay settings.
 
 ## Message Templates
 

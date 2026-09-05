@@ -771,6 +771,8 @@ function applySystemProfile() {
   if (dupProtInput) dupProtInput.value = systemProfile.redeemDupProtectionTurns ?? 0;
   const redemptionCostInput = document.getElementById("profileRedemptionCost");
   if (redemptionCostInput) redemptionCostInput.value = systemProfile.redemptionCost ?? 100;
+  document.getElementById("overviewEconomyKicker").textContent = `${systemProfile.currencyName.toUpperCase()} & DUPLICATES`;
+  document.getElementById("collectionEconomyKicker").textContent = `UNCLAIMED ${systemProfile.currencyName.toUpperCase()}`;
   document.getElementById("overviewEconomyTitle").textContent = `${systemProfile.currencyName} & Duplicates`;
   document.getElementById("collectionEconomyTitle").textContent = `Unclaimed ${systemProfile.currencyName} by ${titleCase(systemProfile.collectionSingular)}`;
   document.getElementById("currencyLeaderTitle").textContent = `Top ${systemProfile.currencyName} Balances`;
@@ -1138,7 +1140,7 @@ function renderTwitchSettings() {
   utilities.replaceChildren();
   const utilityCards = [
     { title: "Channel Rewards", detail: liveProfiles.length ? "Manage rewards below." : "Mark a profile Live first." },
-    { title: "Native Twitch", detail: "Keep CircuitOS running while streaming. Connect Twitch and sync a reward for each Live profile." }
+    { title: "Native Twitch", detail: "Keep CircuitOS running while streaming. Connect Twitch and sync a reward for each profile with rewards enabled." }
   ];
   for (const card of utilityCards) {
     const item = element("div", "twitch-utility-card");
@@ -1185,8 +1187,8 @@ function renderTwitchSettings() {
   if (!liveProfiles.length) {
     const empty = element("div", "twitch-empty-state");
     empty.append(
-      element("strong", "", "Choose a live profile first"),
-      element("span", "", "Open the profiles manager and mark the game you want Twitch to run as Live.")
+      element("strong", "", "Enable rewards for a profile first"),
+      element("span", "", "Open the profiles manager and choose Enable rewards for the game you want Twitch to run.")
     );
     const manageProfiles = element("button", "button small", "Manage profiles");
     manageProfiles.type = "button";
@@ -1402,7 +1404,7 @@ function blankWizardProfile() {
     itemPlural: "items",
     collectionSingular: "collection",
     collectionPlural: "collections",
-    currencyName: "Points"
+    currencyName: "Scrap"
   });
   profile.commands = {
     inventory: "inventory",
@@ -1492,7 +1494,13 @@ function wizardItemNames() {
 function validateWizardStep() {
   if (wizardStep === 2) {
     for (const id of Object.values(wizardProfileFields)) {
-      if (!document.getElementById(id).value.trim()) return "Complete every game identity field before continuing.";
+      if (!document.getElementById(id).value.trim()) {
+        const input = document.getElementById(id);
+        const details = input.closest("details");
+        if (details) details.open = true;
+        input.focus();
+        return `Enter ${input.closest("label")?.querySelector("span")?.textContent || "the missing identity field"} before continuing.`;
+      }
     }
   }
   if (wizardStep === 3 && wizardPreset === "blank") {
@@ -2133,10 +2141,11 @@ function renderProfilesSummary() {
   const card = element("div", "profile-summary-card");
   const title = element("div", "profile-summary-title", editing ? `${editing.name} is the profile you're editing` : "No profile is currently selected for editing");
   const detail = element("div", "profile-summary-detail", live.length
-    ? `Live now: ${live.map(profile => profile.name).join(", ")}`
-    : "No profiles are live right now.");
-  const badge = element("div", `profile-summary-badge${live.length ? " is-live" : ""}`, live.length ? `${live.length} live` : "Not live");
+    ? `Enabled for rewards: ${live.map(profile => profile.name).join(", ")}`
+    : "No profiles are enabled for rewards.");
+  const badge = element("div", `profile-summary-badge${live.length ? " is-live" : ""}`, live.length ? `${live.length} enabled` : "Disabled");
   card.append(badge, title, detail);
+  card.append(element("p", "profile-help", "Enabling rewards lets this game process redemptions. It does not connect Twitch or confirm OBS is showing the overlay. Check connection status in Twitch and test the source in OBS."));
   panel.append(card);
 }
 
@@ -2150,10 +2159,10 @@ function renderProfiles() {
       card.append(element("div", "pc-badge", "EDITING"));
     }
     if (profile.isLive) {
-      card.append(element("div", "pc-badge pc-badge-live", "LIVE"));
+      card.append(element("div", "pc-badge pc-badge-live", "REWARDS ENABLED"));
     }
     card.append(element("div", "pc-name", profile.name));
-    const statusText = isActive ? (profile.isLive ? "Editing + live" : "Editing only") : (profile.isLive ? "Live now" : "Ready to go live");
+    const statusText = isActive ? (profile.isLive ? "Editing · rewards enabled" : "Editing · rewards disabled") : (profile.isLive ? "Rewards enabled" : "Rewards disabled");
     card.append(element("div", "pc-status", statusText));
     card.append(element("div", "pc-meta", `Created ${new Date(profile.createdAt).toLocaleDateString()}`));
     // A live profile runs its own overlay — surface the OBS browser-source path right on the card.
@@ -2171,7 +2180,7 @@ function renderProfiles() {
       card.append(row);
     }
     const actions = element("div", "pc-actions");
-    const liveBtn = element("button", `button ${profile.isLive ? "secondary" : "primary"} small`, profile.isLive ? "Stop Live" : "Go Live");
+    const liveBtn = element("button", `button ${profile.isLive ? "secondary" : "primary"} small`, profile.isLive ? "Disable rewards" : "Enable rewards");
     liveBtn.type = "button";
     liveBtn.addEventListener("click", () => toggleProfileLive(profile.id, profile.name, !profile.isLive));
     actions.append(liveBtn);
@@ -2281,7 +2290,7 @@ async function toggleProfileLive(id, name, live) {
     const result = await response.json();
     if (!response.ok || !result.ok) throw new Error((result.errors || [live ? "Could not activate profile." : "Could not deactivate profile."]).join(" "));
     await loadProfiles();
-    showNotice(live ? `Profile "${name}" is now live.` : `Profile "${name}" is no longer live.`, "success");
+    showNotice(live ? `Rewards enabled for "${name}". Check Twitch connection and OBS setup separately.` : `Rewards disabled for "${name}".`, "success");
   } catch (error) {
     showNotice(error.message, "error");
   }
@@ -2565,7 +2574,7 @@ function renderOverview() {
   const healthTable = document.getElementById("overviewCollections");
   healthTable.replaceChildren();
   const header = element("div", "health-table-row header");
-  ["COLLECTION", "OWNERS", "DUPES", "SCRAP", "PULL RATE"].forEach(label => header.append(element("span", "", label)));
+  [systemProfile.collectionSingular.toUpperCase(), "OWNERS", "DUPES", systemProfile.currencyName.toUpperCase(), "PULL RATE"].forEach(label => header.append(element("span", "", label)));
   healthTable.append(header);
   const rateMap = new Map(rates.rows.map(row => [row.key, row.percent]));
   for (const collection of collections) {
@@ -2600,7 +2609,7 @@ function renderOverview() {
       type: "warning"
     });
   }
-  if (!actions.length) actions.push({ title: "No action required", message: "Configuration, event windows, and active weights look healthy.", type: "good" });
+  if (!actions.length) actions.push({ title: "Catalog checks passed", message: "Catalog fields, event windows, and active weights look healthy. Twitch connection and OBS setup are checked separately.", type: "good" });
   for (const action of actions.slice(0, 6)) {
     const item = element("div", `action-item ${action.type}`.trim());
     item.append(element("strong", "", action.title), document.createTextNode(action.message));
@@ -2670,6 +2679,8 @@ function renderEconomyAssistant() {
     document.getElementById("economyAssistantTarget").value = Number.isFinite(draft.targetScrapPerDuplicate) ? draft.targetScrapPerDuplicate : "";
     document.getElementById("economyAssistantAutomatic").checked = draft.automatic;
   }
+  const goalHelp = { relaxed: "Stronger help finding new items, based on current inventories. This does not promise a completion time.", balanced: "Gentle help finding new items, based on current inventories. This does not promise a completion time.", long: "Reinforces starting rarity differences; equal starting weights stay equal. Payouts can still change even when weights need no adjustment." };
+  document.getElementById("economyGoalHelp").textContent = goalHelp[draft?.goal || "balanced"];
   const blocked = economyAssistantBusy || catalogSaveInFlight || !data || dirty || economyCatalogStale;
   document.getElementById("saveEconomyAssistantButton").disabled = blocked || !economyAssistantDirty || !validTarget;
   document.getElementById("previewEconomyAssistantButton").disabled = economyAssistantBusy || economyAssistantDirty;
@@ -2678,7 +2689,7 @@ function renderEconomyAssistant() {
   document.getElementById("undoEconomyAssistantButton").disabled = blocked || economyAssistantDirty || !data?.history?.some(item => item.undoable);
   const status = document.getElementById("economyAssistantStatus");
   const serverStatus = [...new Set([data?.status, data?.automatic?.reason].filter(Boolean).map(text => text.trim()))].join(" ");
-  status.textContent = economyAssistantBusy ? "Working…" : economyCatalogStale ? "The saved catalog changed while you were editing. Your edits are preserved. Use Reload saved catalog to continue." : dirty ? "Wait for catalog autosave, or discard an invalid draft, before changing the assistant." : !validTarget && draft ? "Choose a whole-number target payout from 1 to 1,000,000." : economyAssistantDirty ? "Unsaved assistant settings. Save them to calculate a new preview; saving settings does not apply the suggested changes." : data ? serverStatus || "Preview uses saved settings." : "Refresh the assistant to load saved settings.";
+  status.textContent = economyAssistantBusy ? "Working…" : economyCatalogStale ? "The saved catalog changed while you were editing. Your edits are preserved. Use Reload saved catalog to continue." : dirty ? "Wait for catalog autosave, or discard an invalid draft, before changing the assistant." : !validTarget && draft ? "Choose a whole-number target payout from 1 to 1,000,000." : economyAssistantDirty ? "Preview is disabled because your assistant settings changed. Save settings to calculate their suggestions; saving does not apply adjustments." : data ? serverStatus || "Preview uses saved settings." : "Refresh the assistant to load saved settings.";
   const preview = document.getElementById("economyAssistantPreview");
   preview.replaceChildren();
   const explanationPanel = document.getElementById("economyAssistantExplanation");
@@ -2689,10 +2700,11 @@ function renderEconomyAssistant() {
   estimate.textContent = data ? `Estimated average payout: ${formatNumber(data.summary?.currentScrapPerDuplicate)} ${systemProfile.currencyName}/duplicate · Estimated duplicates in permanent pulls: ${(Number(data.summary?.estimatedDuplicateChance || 0) * 100).toFixed(1)}%.${data.summary?.payoutWeighting?.includes("no duplicate evidence") ? " Base-rate fallback; no duplicate evidence yet." : ""}` : "";
   if (!data) return;
   if (data.settings.automatic) preview.append(element("p", "profile-help", `Automatic balancing waits for at least ${data.automatic?.minimumPulls || 100} new tracked pulls and ${data.automatic?.cooldownHours || 24} hours between adjustments.`));
-  if (data.summary?.limitations?.length) {
+  {
     const explanation = element("details", "economy-assistant-history");
     explanation.append(element("summary", "", "How suggestions are calculated"));
-    for (const limitation of data.summary.limitations) explanation.append(element("p", "profile-help", limitation));
+    explanation.append(element("p", "profile-help", "Payout suggestions preserve relative rarity and round to whole amounts. Wallet balances alone do not determine the target payout. Automatic balancing allows future saved weight and payout changes using your chosen settings."));
+    for (const limitation of data.summary?.limitations || []) explanation.append(element("p", "profile-help", limitation));
     explanationPanel.append(explanation);
   }
   if (economyAssistantDirty) preview.append(element("p", "profile-help", "The preview below still uses your saved settings."));
@@ -2712,7 +2724,7 @@ function renderEconomyAssistant() {
       row.append(element("td", "", recommendation.field === "weight" ? "Pull weight" : `Payout (${systemProfile.currencyName})`));
       const change = element("td", "", `${formatNumber(recommendation.before)} → ${formatNumber(recommendation.after)}`);
       if (recommendation.field === "weight") change.append(element("small", "", ` (${(Number(recommendation.beforeProbability) * 100).toFixed(1)}% → ${(Number(recommendation.afterProbability) * 100).toFixed(1)}% base pull chance; excludes boosts and duplicate protection)`));
-      row.append(change, element("td", "", recommendation.reason));
+      row.append(change, element("td", "", String(recommendation.reason || "").replace(/\bScrap\b/g, () => systemProfile.currencyName)));
       body.append(row);
     }
     table.append(body); wrap.append(table); preview.append(wrap);
@@ -2897,7 +2909,8 @@ function renderAchievements() {
   for (const [key, label] of [["enabled", "Enable achievements"], ["collectionBadges", "Automatic collection badges"], ["announce", "Announce new awards in chat"], ["overlay", "Celebrate new awards on the overlay"]]) {
     settingsPanel.append(field(label, "checkbox", settings[key], value => { settings[key] = value; }));
   }
-  settingsPanel.append(field(`Automatic badge reward (${systemProfile.currencyName})`, "number", settings.defaultReward, value => { settings.defaultReward = value; }, { min: 0, max: 1000000, step: 1 }));
+  settingsPanel.append(field(`Reward per automatic milestone (${systemProfile.currencyName})`, "number", settings.defaultReward, value => { settings.defaultReward = value; }, { min: 0, max: 1000000, step: 1 }));
+  settingsPanel.append(element("p", "profile-help", "Each collection awards four milestones: first item, 25%, 50%, and completion. Each pays this reward once. Crossing several at once pays each eligible milestone, including historical checks; a one-item collection can pay all four at once. Existing awards are never paid again."));
   const list = document.getElementById("achievementDefinitions");
   list.replaceChildren();
   for (const definition of settings.definitions) {

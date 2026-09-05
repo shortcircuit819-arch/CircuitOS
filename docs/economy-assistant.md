@@ -10,6 +10,11 @@ settings. Relaxed favors collections where current viewers have more items left 
 balanced makes a smaller adjustment; a longer journey gently reinforces the original rarity
 pattern. These are tuning suggestions, not guaranteed completion times.
 
+The goal explanation appears beside the selector. If settings have unsaved changes,
+save them before previewing a suggestion; the preview uses saved assistant settings.
+Currency labels follow the selected profile's in-game currency name, which is
+separate from Twitch channel points.
+
 The payout target is your intended average duplicate reward. The assistant scales relative
 collection payouts to preserve the rarity pattern, using base collection rates and estimated
 duplicate likelihood. With no expected duplicates, it uses base collection rates. Whole-number

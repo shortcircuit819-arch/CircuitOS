@@ -51,19 +51,22 @@
         <div class="wizard-step-heading">
           <div class="panel-kicker">GAME IDENTITY</div>
           <h2>Name your game</h2>
-          <p>These names appear in the editor, your overlay, and chat. "Redemption name" is the channel-point reward viewers redeem to pull; the singular/plural just keep chat messages reading naturally.</p>
+          <p>Name the game viewers see in chat and on your overlay. Redemption name is the Twitch reward they redeem for a pull.</p>
         </div>
         <div class="wizard-field-grid">
           <label class="field"><span>Game name</span><input id="wizardGameName" maxlength="80" placeholder="e.g. Card Quest"></label>
-          <label class="field"><span>Panel nickname</span><input id="wizardAdminName" maxlength="80" placeholder="e.g. Card Quest Control" title="Shown in the sidebar under your game name."></label>
           <label class="field"><span>Redemption name</span><input id="wizardRedemptionName" maxlength="80" placeholder="e.g. Pull a Card"></label>
+          <label class="field wizard-color-field"><span>Accent color</span><input id="wizardAccent" type="color" value="#ff1a24"></label>
+        </div>
+        <details id="wizardWording" class="wizard-wording"><summary>Customize wording (optional)</summary><p class="profile-help">Keep the defaults, or rename the items, collections, and currency viewers see. This currency belongs to your game; it is separate from Twitch channel points.</p><div class="wizard-field-grid">
+          <label class="field"><span>Panel nickname</span><input id="wizardAdminName" maxlength="80" placeholder="e.g. Card Quest Control" title="Shown in the sidebar under your game name."></label>
           <label class="field"><span>Item singular</span><input id="wizardItemSingular" maxlength="80" placeholder="e.g. card"></label>
           <label class="field"><span>Item plural</span><input id="wizardItemPlural" maxlength="80" placeholder="e.g. cards"></label>
           <label class="field"><span>Collection singular</span><input id="wizardCollectionSingular" maxlength="80" placeholder="e.g. set"></label>
           <label class="field"><span>Collection plural</span><input id="wizardCollectionPlural" maxlength="80" placeholder="e.g. sets"></label>
           <label class="field"><span>Currency name</span><input id="wizardCurrencyName" maxlength="80" placeholder="e.g. Coins"></label>
-          <label class="field wizard-color-field"><span>Accent color</span><input id="wizardAccent" type="color" value="#ff1a24"></label>
-        </div>
+        </div></details>
+
       </section>
 
       <section class="wizard-step" data-wizard-step="3" hidden>
@@ -84,8 +87,8 @@ Item Three</textarea></label>
       <section class="wizard-step" data-wizard-step="4" hidden>
         <div class="wizard-step-heading">
           <div class="panel-kicker">REVIEW</div>
-          <h2>Ready to initialize CircuitOS</h2>
-          <p>This creates the profile and catalog with validation and timestamped backups.</p>
+          <h2>Create your game</h2>
+          <p>Review your names and starter collection. You can change these later.</p>
         </div>
         <div id="wizardReview" class="wizard-review"></div>
       </section>
@@ -503,7 +506,7 @@ Item Three</textarea></label>
                 <h2>Reward Management</h2>
               </div>
             </div>
-            <p class="profile-help">Create, review, edit, or remove rewards for Live profiles. Attached rewards created outside CircuitOS are managed in Twitch.</p>
+            <p class="profile-help">Create, review, edit, or remove rewards for profiles with rewards enabled. Attached rewards created outside CircuitOS are managed in Twitch.</p>
             <div id="twitchRewardList" class="twitch-reward-list"></div>
           </article>
         </div>
@@ -516,7 +519,7 @@ Item Three</textarea></label>
           <p class="panel-note">Work through these steps for each game. This guide does not automatically verify your OBS scene or Twitch redemptions.</p>
           <ol class="stream-setup-list">
             <li><div><strong>Connect Twitch</strong><p>Sign in with your broadcaster account. Refresh your login if Twitch Settings asks you to.</p></div><button type="button" class="button secondary small" data-jump-view="twitch">Connect Twitch</button></li>
-            <li><div><strong>Configure your channel-point reward</strong><p>Save your game and mark its profile Live in Profiles. In Twitch, sync or attach a reward for that profile. Check the reward name and point cost.</p></div><div class="stream-setup-actions"><button type="button" class="button secondary small" data-jump-view="profiles">Open Profiles</button><button type="button" class="button secondary small" data-jump-view="twitch">Set up reward</button></div></li>
+            <li><div><strong>Configure your channel-point reward</strong><p>Save your game and enable rewards for its profile in Profiles. In Twitch, sync or attach a reward for that profile. Check the reward name and point cost.</p></div><div class="stream-setup-actions"><button type="button" class="button secondary small" data-jump-view="profiles">Open Profiles</button><button type="button" class="button secondary small" data-jump-view="twitch">Set up reward</button></div></li>
             <li><div><strong>Add the overlay to OBS</strong><p>Open the Overlay Editor and follow Browser Source instructions using this profile's file path. Try the preview states to check the design; these samples do not test Twitch or OBS.</p></div><button type="button" class="button secondary small" data-jump-view="overlay">Open Overlay Editor</button></li>
             <li><div><strong>Verify a real reveal</strong><p>With CircuitOS running, ask a viewer to redeem the reward. Confirm the chat announcement, the reveal in your OBS scene, and the item in Viewer Inventory. A real redemption spends channel points and adds an item.</p></div><button type="button" class="button secondary small" data-jump-view="viewers">Check inventory</button></li>
           </ol>
@@ -575,7 +578,7 @@ Item Three</textarea></label>
           <article class="panel clickable-card" data-jump-view="economy">
             <div class="panel-header">
               <div>
-                <div class="panel-kicker">SCRAP &amp; DUPLICATES</div>
+                <div id="overviewEconomyKicker" class="panel-kicker">SCRAP &amp; DUPLICATES</div>
                 <h2 id="overviewEconomyTitle">Scrap &amp; Duplicates</h2>
               </div>
               <button class="button small" data-jump-view="economy">Open Economy</button>
@@ -614,13 +617,14 @@ Item Three</textarea></label>
       <section id="economyView" class="view">
         <article class="panel economy-assistant">
           <div class="panel-header"><div><div class="panel-kicker">ECONOMY ASSISTANT</div><h2>Set a collecting pace</h2></div><button id="refreshEconomyAssistantButton" class="button secondary small" type="button">Refresh assistant</button></div>
-          <p class="profile-help">Choose your collecting goal and the average payout you want per duplicate. Suggestions preserve relative rarity payouts and round to whole amounts. Wallet balances alone do not tell us whether your economy needs higher or lower payouts.</p>
+          <p class="profile-help">Choose a collecting goal and an average in-game payout per duplicate. This currency is separate from Twitch channel points.</p>
           <div class="economy-assistant-fields">
-            <label class="field"><span>Collecting goal</span><select id="economyAssistantGoal"><option value="relaxed">Relaxed</option><option value="balanced">Balanced</option><option value="long">Long collecting</option></select></label>
+            <label class="field"><span>Collecting goal</span><select id="economyAssistantGoal" aria-describedby="economyGoalHelp"><option value="relaxed">Relaxed</option><option value="balanced">Balanced</option><option value="long">Long collecting</option></select></label>
             <label class="field"><span id="economyAssistantTargetLabel">Target average Scrap per duplicate</span><input id="economyAssistantTarget" type="number" min="1" max="1000000" step="1" placeholder="Choose a target payout"></label>
             <label class="achievement-toggle"><span>Allow automatic balancing</span><input id="economyAssistantAutomatic" type="checkbox"></label>
           </div>
-          <p class="profile-help">Automatic balancing is optional. Turning it on allows future saved weight and salvage changes under these settings. Already owned items, badges and wallet balances stay unchanged; duplicates that have not been salvaged use the newly saved payouts.</p>
+          <p class="profile-help">Automatic balancing is opt-in. Newly saved payouts apply to duplicates viewers already hold; existing wallets, items, and badges stay unchanged.</p>
+          <p id="economyGoalHelp" class="profile-help"></p>
           <div class="economy-assistant-actions"><button id="saveEconomyAssistantButton" class="button secondary" type="button">Save assistant settings</button><button id="previewEconomyAssistantButton" class="button secondary" type="button">Preview suggestions</button><button id="undoEconomyAssistantButton" class="button secondary" type="button" disabled>Undo last adjustment</button></div>
           <div id="economyAssistantStatus" class="notice" role="status">Open Economy to load the assistant.</div>
           <p id="economyAssistantEstimate" class="profile-help"></p>
@@ -637,7 +641,7 @@ Item Three</textarea></label>
           <article class="panel">
             <div class="panel-header">
               <div>
-                <div class="panel-kicker">UNCLAIMED SCRAP</div>
+                <div id="collectionEconomyKicker" class="panel-kicker">UNCLAIMED SCRAP</div>
                 <h2 id="collectionEconomyTitle">Unclaimed Scrap by Collection</h2>
               </div>
             </div>
@@ -959,12 +963,11 @@ Item Three</textarea></label>
         </div>
 
         <div class="overlay-editor-layout">
-          <div class="overlay-editor-col">
           <div class="panel overlay-preview-panel">
             <div class="panel-header">
               <div>
                 <div class="panel-kicker">PREVIEW</div>
-                <h2>Lower-Third Preview</h2>
+                <h2>Overlay sample</h2>
               </div>
               <div class="overlay-preview-states">
                 <button class="button secondary small active" data-preview-state="normal" type="button">Normal</button>
@@ -974,20 +977,22 @@ Item Three</textarea></label>
                 <button class="button secondary small" data-preview-state="achievement" type="button">Achievement</button>
               </div>
             </div>
+            <p class="profile-help">Sample awards show the design only. This does not test your Twitch connection or OBS browser source.</p>
             <div class="overlay-preview-wrap">
               <iframe id="overlayPreviewFrame" src="/overlay/index.html?preview=1" title="Overlay preview" scrolling="no"></iframe>
             </div>
           </div>
 
+          <div class="overlay-editor-col">
           <article class="panel obs-source-panel">
               <div class="panel-kicker">OBS SETUP</div>
               <h2>Browser Source</h2>
-              <p class="panel-note">In OBS, add a <strong>Browser Source</strong>. Enable <strong>Local file</strong> and navigate to this path:</p>
+              <ol class="obs-setup-steps"><li>Copy the overlay path below.</li><li>In OBS, add a <strong>Browser Source</strong>, enable <strong>Local file</strong>, and paste the path.</li><li>Set width to <strong>1920</strong> and height to <strong>300</strong>.</li><li>Save overlay changes, then perform a test redemption and confirm the result appears in OBS.</li></ol>
               <div class="obs-path-row">
                 <span id="obsFilePath" class="obs-path-code">(loading&hellip;)</span>
-                <button id="copyObsPathButton" class="button secondary small" type="button">Copy</button>
+                <button id="copyObsPathButton" class="button primary" type="button">Copy OBS path</button>
               </div>
-              <p class="panel-note">Set width to <strong>1920</strong> and height to <strong>300</strong>. Perform a test redemption to confirm it updates.</p>
+              <p class="panel-note">An editor sample is not proof that OBS is connected. Keep CircuitOS running while streaming.</p>
             </article>
 
             <article class="panel">

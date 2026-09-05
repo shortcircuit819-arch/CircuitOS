@@ -830,3 +830,9 @@ input.invalid { border-color: var(--danger); }
 .catalog-save-strip { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:16px; padding:8px 12px; border:1px solid var(--line); border-radius:8px; font-size:12px; }
 .catalog-save-strip [data-catalog-save-status] { flex:1 1 240px; }
 .catalog-save-strip button { padding:6px 9px; font-size:11px; }
+
+.wizard-wording { margin-top:18px; }
+.wizard-wording summary { cursor:pointer; font-weight:600; padding:10px 0; }
+.overlay-preview-panel { grid-column:1 / -1; }
+.overlay-preview-states { flex-wrap:wrap; }
+.obs-setup-steps { padding-left:22px; line-height:1.6; }
