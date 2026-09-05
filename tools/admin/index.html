@@ -346,16 +346,10 @@ Item Three</textarea></label>
           <div class="eyebrow">CIRCUITOS PLATFORM</div>
           <h1 id="viewTitle">System Overview</h1>
         </div>
-        <div class="top-actions">
-          <input id="importFile" type="file" accept="application/json" hidden>
-          <button id="importButton" class="button secondary">Import</button>
-          <button id="exportButton" class="button secondary">Export</button>
-          <button id="reloadButton" class="button secondary" title="Reload everything from disk (catalog, profile, viewers, roles, backups)">Refresh</button>
-          <button id="saveButton" class="button primary" title="Save catalog changes — collections, items, rates, and boost">Save</button>
-        </div>
       </header>
 
       <div id="notice" class="notice" hidden></div>
+      <div id="catalogRecovery" class="notice error" hidden><span>The saved catalog changed. Reload it to continue; other editor drafts stay unchanged.</span> <button id="reloadSavedCatalogButton" class="button secondary small" type="button">Reload saved catalog</button></div>
 
       <section id="brandingView" class="view">
         <div class="branding-layout">
@@ -516,6 +510,7 @@ Item Three</textarea></label>
       </section>
 
       <section id="overviewView" class="view active">
+        <div class="catalog-save-strip"><span data-catalog-save-status role="status">Catalog saved automatically</span><button data-catalog-retry class="button secondary small" type="button" hidden>Retry catalog save</button><button data-catalog-discard class="button secondary small" type="button" hidden>Discard catalog draft</button><button data-catalog-undo class="button secondary small" type="button" disabled>Undo last catalog change (this session)</button></div>
         <details id="streamSetupGuide" class="panel stream-setup-panel">
           <summary><span class="panel-kicker">STREAM SETUP</span><span id="streamSetupTitle">Get ready to stream</span></summary>
           <p class="panel-note">Work through these steps for each game. This guide does not automatically verify your OBS scene or Twitch redemptions.</p>
@@ -727,6 +722,7 @@ Item Three</textarea></label>
       </section>
 
       <section id="ratelabView" class="view">
+        <div class="catalog-save-strip"><span data-catalog-save-status role="status">Catalog saved automatically</span><button data-catalog-retry class="button secondary small" type="button" hidden>Retry catalog save</button><button data-catalog-discard class="button secondary small" type="button" hidden>Discard catalog draft</button><button data-catalog-undo class="button secondary small" type="button" disabled>Undo last catalog change (this session)</button></div>
         <div class="ratelab-toolbar">
           <div>
             <div class="panel-kicker">PULL ODDS</div>
@@ -894,6 +890,7 @@ Item Three</textarea></label>
       </section>
 
       <section id="collectionsView" class="view">
+        <div class="catalog-save-strip"><span data-catalog-save-status role="status">Catalog saved automatically</span><button data-catalog-retry class="button secondary small" type="button" hidden>Retry catalog save</button><button data-catalog-discard class="button secondary small" type="button" hidden>Discard catalog draft</button><button data-catalog-undo class="button secondary small" type="button" disabled>Undo last catalog change (this session)</button></div>
         <div class="section-toolbar">
           <p id="collectionsHelp">Edit permanent collection rates, salvage value, labels, and parts.</p>
           <div class="toolbar-actions">
@@ -915,6 +912,7 @@ Item Three</textarea></label>
       </section>
 
       <section id="eventsView" class="view">
+        <div class="catalog-save-strip"><span data-catalog-save-status role="status">Catalog saved automatically</span><button data-catalog-retry class="button secondary small" type="button" hidden>Retry catalog save</button><button data-catalog-discard class="button secondary small" type="button" hidden>Discard catalog draft</button><button data-catalog-undo class="button secondary small" type="button" disabled>Undo last catalog change (this session)</button></div>
         <div class="section-toolbar">
           <p id="eventsHelp">Events only affect pulls while enabled and inside their UTC window.</p>
           <div class="toolbar-actions">
@@ -926,6 +924,7 @@ Item Three</textarea></label>
       </section>
 
       <section id="boostView" class="view">
+        <div class="catalog-save-strip"><span data-catalog-save-status role="status">Catalog saved automatically</span><button data-catalog-retry class="button secondary small" type="button" hidden>Retry catalog save</button><button data-catalog-discard class="button secondary small" type="button" hidden>Discard catalog draft</button><button data-catalog-undo class="button secondary small" type="button" disabled>Undo last catalog change (this session)</button></div>
         <article class="panel boost-panel">
           <div class="boost-master-row">
             <div>

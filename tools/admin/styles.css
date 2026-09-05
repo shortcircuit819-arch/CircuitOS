@@ -131,7 +131,6 @@ h1, h2, h3, p { margin-top: 0; }
 h1 { margin-bottom: 0; font-size: 30px; }
 h2 { margin-bottom: 0; font-size: 21px; }
 p { color: var(--muted); }
-.top-actions { display: flex; gap: 9px; }
 
 .button { padding: 10px 14px; border: 1px solid var(--line); border-radius: 4px; color: var(--text); background: var(--panel-2); }
 .button:hover { border-color: color-mix(in srgb, var(--line), var(--text) 30%); }
@@ -827,3 +826,7 @@ input.invalid { border-color: var(--danger); }
 .stream-setup-list li { padding-left: 6px; }
 .stream-setup-list p { color: var(--muted); margin: 6px 0 10px; line-height: 1.5; }
 .stream-setup-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.catalog-save-strip { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:16px; padding:8px 12px; border:1px solid var(--line); border-radius:8px; font-size:12px; }
+.catalog-save-strip [data-catalog-save-status] { flex:1 1 240px; }
+.catalog-save-strip button { padding:6px 9px; font-size:11px; }

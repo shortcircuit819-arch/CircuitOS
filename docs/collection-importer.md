@@ -11,9 +11,9 @@ Components** button.)
   set its initial pull weight and salvage value.
 - **Add to an existing collection** appends items to a permanent collection.
 
-The importer applies changes to the editor only. **Save Catalog** still
-requires confirmation, validates the complete catalog, creates timestamped
-configuration backups, and then performs the atomic live write.
+Reviewing an import does not save it. Applying it changes the catalog draft; valid changes
+then autosave after a short pause with validation and timestamped backups. Invalid drafts
+remain unsaved until corrected. Use session Undo to revert a saved import.
 
 ## Input Formats
 
@@ -71,6 +71,6 @@ existing items.
 The Collections screen starts with compact collection summaries instead of
 rendering every item editor at once. Use the collection or item search to find
 names and IDs across the catalog, then open only the collection that needs work.
-Expanded item lists scroll inside the collection card so Save Catalog and
+Expanded item lists scroll inside the collection card so the autosave status and
 the rest of the catalog remain close by. Expand All and Collapse All are
 available when reviewing several collections together.

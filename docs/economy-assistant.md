@@ -47,8 +47,8 @@ Expand change history to see what changed and why. Undo is available for an appl
 adjustment; it will not overwrite an intervening manual edit. Undo also turns automatic
 balancing off. It restores configuration values, not currency already earned by salvaging.
 
-Save or discard catalog edits before applying a suggestion. If the catalog changes while your
-editor is open, refresh it before saving again. CircuitOS rejects stale proposals and saves
+Wait for catalog autosave to finish, or discard incomplete catalog edits, before applying a suggestion. If the catalog changes while your
+editor is open, use the contextual reload before editing the saved values again. CircuitOS rejects stale proposals and saves
 instead of silently overwriting newer rates. Existing backups remain available for broader
 recovery. Restoring a catalog backup restores its game values but clears assistant settings and
 history, leaving automation off. Imported modules also start with automation off; shared files

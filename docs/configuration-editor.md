@@ -47,7 +47,7 @@ current featured boost.
 
 The Collection Importer supports names-only lists and CSV files (`id,name` with
 an optional `tier` column). It can create a permanent collection or append to an
-existing one, and it never saves automatically. See
+existing one. Reviewing the import does not save; applying it joins the normal catalog autosave flow. See
 `docs/collection-importer.md` for formats and preview rules.
 
 Large catalogs are rendered on demand. Collection item inputs are created only
@@ -66,6 +66,29 @@ The 1.2 development build adds guided collecting-rate and Scrap payout tuning to
 Preview suggestions, choose an explicit payout target, and optionally enable gradual automatic
 balancing. See the [Economy Assistant guide](economy-assistant.md) for observation limits,
 existing-duplicate payout behavior, and safe undo.
+
+## Catalog autosave
+
+In 1.2, Overview rate controls, Collections, Events, Featured Boost and Rate Lab share
+catalog autosave. Valid edits save after a short pause. The catalog status distinguishes
+waiting, saving, saved and changes that need attention. Blank or invalid fields stay in
+the editor without replacing the last valid saved configuration.
+
+Use **Undo** to restore a recent acknowledged catalog change from this app session.
+Up to ten changes are kept per profile. Undo restores catalog and boost settings only;
+viewer items, badges and earned currency are unaffected. Reloading catalog data or applying
+an assistant adjustment clears incompatible undo history. Existing backups provide recovery
+beyond the current session. Discard unsaved catalog edits separately when an incomplete edit
+needs to be abandoned.
+
+Failed saves retain your edits and offer Retry. If another editor or automatic balancing
+changed the saved catalog, CircuitOS stops rather than overwriting it. A contextual reload
+can adopt saved catalog values after confirmation; other pages' unsaved settings are preserved.
+
+The four global Import, Export, Refresh and Save buttons are removed. Game Profile,
+Appearance, Messages, Overlay and Achievements keep their own save actions. Operational
+viewer information continues refreshing automatically. Module/pack import and collection
+sharing remain available in their relevant screens.
 
 ## Achievements
 
@@ -174,9 +197,6 @@ remain non-editable for troubleshooting consistency.
   timestamped backup process.
 - Recovery creates a new backup of the outgoing live file before restoring the
   selected version.
-- Import loads configuration into the editor for review; it does not save
-  automatically.
-- Export downloads a combined configuration snapshot.
+- Catalog autosave and Undo use the existing validated, backed-up configuration write path.
 
-The editor updates the live data folder only. Use Export when a configuration
-snapshot should also be archived elsewhere or copied back into project source.
+The editor updates the selected profile data. Use profile modules or collection packs to share game configuration.
