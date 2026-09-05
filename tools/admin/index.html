@@ -617,6 +617,26 @@ Item Three</textarea></label>
       </section>
 
       <section id="economyView" class="view">
+        <article class="panel economy-assistant">
+          <div class="panel-header"><div><div class="panel-kicker">ECONOMY ASSISTANT</div><h2>Set a collecting pace</h2></div><button id="refreshEconomyAssistantButton" class="button secondary small" type="button">Refresh assistant</button></div>
+          <p class="profile-help">Choose your collecting goal and the average payout you want per duplicate. Suggestions preserve relative rarity payouts and round to whole amounts. Wallet balances alone do not tell us whether your economy needs higher or lower payouts.</p>
+          <div class="economy-assistant-fields">
+            <label class="field"><span>Collecting goal</span><select id="economyAssistantGoal"><option value="relaxed">Relaxed</option><option value="balanced">Balanced</option><option value="long">Long collecting</option></select></label>
+            <label class="field"><span id="economyAssistantTargetLabel">Target average Scrap per duplicate</span><input id="economyAssistantTarget" type="number" min="1" max="1000000" step="1" placeholder="Choose a target payout"></label>
+            <label class="achievement-toggle"><span>Allow automatic balancing</span><input id="economyAssistantAutomatic" type="checkbox"></label>
+          </div>
+          <p class="profile-help">Automatic balancing is optional. Turning it on allows future saved weight and salvage changes under these settings. Already owned items, badges and wallet balances stay unchanged; duplicates that have not been salvaged use the newly saved payouts.</p>
+          <div class="economy-assistant-actions"><button id="saveEconomyAssistantButton" class="button secondary" type="button">Save assistant settings</button><button id="previewEconomyAssistantButton" class="button secondary" type="button">Preview suggestions</button><button id="undoEconomyAssistantButton" class="button secondary" type="button" disabled>Undo last adjustment</button></div>
+          <div id="economyAssistantStatus" class="notice" role="status">Open Economy to load the assistant.</div>
+          <p id="economyAssistantEstimate" class="profile-help"></p>
+          <div id="economyAssistantExplanation"></div>
+          <details id="economyAssistantSuggestions" class="economy-assistant-history">
+            <summary id="economyAssistantSuggestionSummary">Suggested adjustments · 0 changes</summary>
+            <div id="economyAssistantPreview"></div>
+            <div class="economy-assistant-actions"><button id="applyEconomyAssistantButton" class="button primary" type="button" disabled>Apply preview</button></div>
+          </details>
+          <details class="economy-assistant-history"><summary>Recent adjustments</summary><div id="economyAssistantHistory"></div></details>
+        </article>
         <div id="economyStats" class="stats-grid"></div>
         <div class="overview-grid">
           <article class="panel">

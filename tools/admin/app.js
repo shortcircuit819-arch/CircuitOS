@@ -125,6 +125,12 @@ let achievementsDirty = false;
 let achievementsSaving = false;
 let achievementSavedIds = new Set();
 let viewerAchievementsOpen = false;
+let economyAssistantData = null;
+let economyAssistantDraft = null;
+let economyAssistantDirty = false;
+let economyAssistantBusy = false;
+let economyCatalogStale = false;
+let catalogRevision = "";
 let selectedViewerId = "";
 let lastSimulation = null;
 let baselineModel = null;
@@ -198,7 +204,7 @@ function markClean() {
 const OWN_SAVE_VIEWS = new Set(["branding", "appearance", "messages", "overlay", "achievements"]);
 function updateTopbarSave() {
   const view = document.querySelector(".view.active")?.id?.replace(/View$/, "") || "overview";
-  saveButton.disabled = OWN_SAVE_VIEWS.has(view) && !dirty;
+  saveButton.disabled = economyAssistantBusy || (OWN_SAVE_VIEWS.has(view) && !dirty);
 }
 
 function normalizeProfile(value) {
@@ -1607,7 +1613,7 @@ function serializeModel() {
 }
 
 async function loadConfiguration(force = false) {
-  if ((dirty || profileDirty || overlayDirty || roleNamesDirty || achievementsDirty) && !force && !window.confirm("Discard unsaved editor changes and refresh all live data?")) return false;
+  if ((dirty || profileDirty || overlayDirty || roleNamesDirty || achievementsDirty || economyAssistantDirty) && !force && !window.confirm("Discard unsaved editor changes and refresh all live data?")) return false;
   clearNotice();
   const [configResponse, analyticsResponse, rolesResponse, backupsResponse, profileResponse, healthResponse, overlayConfigResponse, achievementsResponse] = await Promise.all([
     fetch("/api/config", { cache: "no-store" }),
@@ -1630,6 +1636,11 @@ async function loadConfiguration(force = false) {
   achievementsDirty = false;
   achievementSavedIds = new Set((achievementsData.settings.definitions || []).map(definition => definition.id));
   const payload = await configResponse.json();
+  catalogRevision = payload.revision || "";
+  economyAssistantData = null;
+  economyAssistantDraft = null;
+  economyAssistantDirty = false;
+  economyCatalogStale = false;
   analytics = await analyticsResponse.json();
   roleAwards = await rolesResponse.json();
   roleNamesDirty = false;
@@ -2020,6 +2031,10 @@ async function testAppwriteConnection() {
 }
 
 function renderViewOnDemand(view) {
+  if (view === "economy") {
+    if (!economyAssistantData && !economyAssistantBusy) loadEconomyAssistant();
+    else renderEconomyAssistant();
+  }
   if (view === "achievements") renderAchievements();
   if (view === "viewers") renderViewerInspector();
   if (view === "collections") renderCollectionList("permanent");
@@ -2169,7 +2184,7 @@ function closeProfileSwitchConfirm() {
 async function confirmProfileSwitch() {
   const id = pendingSwitchId;
   if (!id) return;
-  if (achievementsSaving) { showNotice("Wait for the achievement save or retry to finish before switching profiles.", "error"); return; }
+  if (achievementsSaving || economyAssistantBusy) { showNotice("Wait for the current save or assistant request to finish before switching profiles.", "error"); return; }
   closeProfileSwitchConfirm();
   try {
     const response = await fetch("/api/profiles", {
@@ -2544,6 +2559,153 @@ function eventCountdownText(value, state) {
 function currentSalvageValue(key, fallback = 0) {
   const collection = collections.find(item => item.key === key);
   return Number(collection?.value.salvageValue ?? fallback) || 0;
+}
+
+async function reloadEconomyCatalog(profileId, snapshot) {
+  const previousRevision = catalogRevision;
+  let payload;
+  try {
+    const response = await fetch("/api/config", { cache: "no-store" });
+    if (!response.ok) throw new Error("Catalog request failed.");
+    payload = await response.json();
+  } catch {
+    if (profilesData.activeProfileId === profileId) economyCatalogStale = true;
+    throw new Error("Assistant updated, but the catalog could not refresh. Refresh live data before saving catalog changes.");
+  }
+  if (profilesData.activeProfileId !== profileId) return;
+  if (dirty || JSON.stringify(serializeModel()) !== snapshot) {
+    economyCatalogStale = true;
+    return;
+  }
+  if (catalogRevision !== previousRevision) return;
+  normalizeModel(payload);
+  catalogRevision = payload.revision || "";
+  economyCatalogStale = false;
+  renderOverview();
+  renderEconomy();
+}
+
+function renderEconomyAssistant() {
+  const data = economyAssistantData;
+  const draft = economyAssistantDraft;
+  const formatNumber = value => Number.isFinite(Number(value)) ? Number(Number(value).toFixed(4)).toLocaleString(undefined, { maximumFractionDigits: 4 }) : String(value ?? "");
+  const validTarget = draft && Number.isInteger(draft.targetScrapPerDuplicate) && draft.targetScrapPerDuplicate >= 1 && draft.targetScrapPerDuplicate <= 1000000;
+  document.getElementById("economyAssistantTargetLabel").textContent = `Target average ${systemProfile.currencyName} per duplicate`;
+  for (const id of ["economyAssistantGoal", "economyAssistantTarget", "economyAssistantAutomatic"]) document.getElementById(id).disabled = economyAssistantBusy || !draft;
+  if (draft) {
+    document.getElementById("economyAssistantGoal").value = draft.goal;
+    document.getElementById("economyAssistantTarget").value = Number.isFinite(draft.targetScrapPerDuplicate) ? draft.targetScrapPerDuplicate : "";
+    document.getElementById("economyAssistantAutomatic").checked = draft.automatic;
+  }
+  const blocked = economyAssistantBusy || !data || dirty || economyCatalogStale;
+  document.getElementById("saveEconomyAssistantButton").disabled = blocked || !economyAssistantDirty || !validTarget;
+  document.getElementById("previewEconomyAssistantButton").disabled = economyAssistantBusy || economyAssistantDirty;
+  document.getElementById("refreshEconomyAssistantButton").disabled = economyAssistantBusy;
+  document.getElementById("applyEconomyAssistantButton").disabled = blocked || economyAssistantDirty || !data?.recommendations?.length;
+  document.getElementById("undoEconomyAssistantButton").disabled = blocked || economyAssistantDirty || !data?.history?.some(item => item.undoable);
+  const status = document.getElementById("economyAssistantStatus");
+  const serverStatus = [...new Set([data?.status, data?.automatic?.reason].filter(Boolean).map(text => text.trim()))].join(" ");
+  status.textContent = economyAssistantBusy ? "Working…" : economyCatalogStale ? "The saved catalog changed while you were editing. Your edits are preserved. Refresh live data before making further catalog changes." : dirty ? "Save or discard unsaved catalog edits before changing the assistant or applying adjustments." : !validTarget && draft ? "Choose a whole-number target payout from 1 to 1,000,000." : economyAssistantDirty ? "Unsaved assistant settings. Save them to calculate a new preview; saving settings does not apply the suggested changes." : data ? serverStatus || "Preview uses saved settings." : "Refresh the assistant to load saved settings.";
+  const preview = document.getElementById("economyAssistantPreview");
+  preview.replaceChildren();
+  const explanationPanel = document.getElementById("economyAssistantExplanation");
+  explanationPanel.replaceChildren();
+  const count = data?.recommendations?.length || 0;
+  document.getElementById("economyAssistantSuggestionSummary").textContent = `Suggested adjustments · ${count} ${count === 1 ? "change" : "changes"}`;
+  const estimate = document.getElementById("economyAssistantEstimate");
+  estimate.textContent = data ? `Estimated average payout: ${formatNumber(data.summary?.currentScrapPerDuplicate)} ${systemProfile.currencyName}/duplicate · Estimated duplicates in permanent pulls: ${(Number(data.summary?.estimatedDuplicateChance || 0) * 100).toFixed(1)}%.${data.summary?.payoutWeighting?.includes("no duplicate evidence") ? " Base-rate fallback; no duplicate evidence yet." : ""}` : "";
+  if (!data) return;
+  if (data.settings.automatic) preview.append(element("p", "profile-help", `Automatic balancing waits for at least ${data.automatic?.minimumPulls || 100} new tracked pulls and ${data.automatic?.cooldownHours || 24} hours between adjustments.`));
+  if (data.summary?.limitations?.length) {
+    const explanation = element("details", "economy-assistant-history");
+    explanation.append(element("summary", "", "How suggestions are calculated"));
+    for (const limitation of data.summary.limitations) explanation.append(element("p", "profile-help", limitation));
+    explanationPanel.append(explanation);
+  }
+  if (economyAssistantDirty) preview.append(element("p", "profile-help", "The preview below still uses your saved settings."));
+  if (data.recommendations?.length) {
+    const wrap = element("div", "economy-assistant-table-wrap");
+    const table = element("table", "economy-assistant-table");
+    const head = element("thead");
+    const headings = element("tr");
+    for (const text of ["Collection", "Adjustment", "Current → suggested", "Reason"]) {
+      const th = element("th", "", text); th.scope = "col"; headings.append(th);
+    }
+    head.append(headings); table.append(head);
+    const body = element("tbody");
+    for (const recommendation of data.recommendations) {
+      const row = element("tr");
+      row.append(element("td", "", recommendation.name));
+      row.append(element("td", "", recommendation.field === "weight" ? "Pull weight" : `Payout (${systemProfile.currencyName})`));
+      const change = element("td", "", `${formatNumber(recommendation.before)} → ${formatNumber(recommendation.after)}`);
+      if (recommendation.field === "weight") change.append(element("small", "", ` (${(Number(recommendation.beforeProbability) * 100).toFixed(1)}% → ${(Number(recommendation.afterProbability) * 100).toFixed(1)}% base pull chance; excludes boosts and duplicate protection)`));
+      row.append(change, element("td", "", recommendation.reason));
+      body.append(row);
+    }
+    table.append(body); wrap.append(table); preview.append(wrap);
+  } else preview.append(element("p", "profile-help", "No adjustment is currently suggested."));
+  const history = document.getElementById("economyAssistantHistory");
+  history.replaceChildren();
+  for (const item of (data.history || []).slice(0, 10)) {
+    const row = element("div", "economy-history-item");
+    const date = new Date(item.atUtc);
+    row.append(element("strong", "", `${item.source === "undo" ? "Undid adjustment" : item.source === "automatic" ? "Automatic adjustment" : "Manual adjustment"} · ${Number.isFinite(date.getTime()) ? date.toLocaleString() : "Date unavailable"}`));
+    for (const change of item.changes || []) row.append(element("small", "", `${change.name || change.collectionKey}: ${change.field === "weight" ? "weight" : "salvage payout"} ${formatNumber(change.before)} → ${formatNumber(change.after)}`));
+    history.append(row);
+  }
+  if (!data.history?.length) history.append(element("p", "profile-help", "No assistant adjustments yet."));
+}
+
+async function loadEconomyAssistant() {
+  if (economyAssistantBusy) return;
+  const profileId = profilesData.activeProfileId;
+  const draft = economyAssistantDraft;
+  const snapshot = JSON.stringify(serializeModel());
+  economyAssistantBusy = true;
+  renderEconomyAssistant();
+  try {
+    const response = await fetch("/api/economy-assistant", { cache: "no-store" });
+    const result = await response.json();
+    if (!response.ok) throw new Error((result.errors || ["Could not load the economy assistant."]).join(" "));
+    if (profilesData.activeProfileId !== profileId || economyAssistantDraft !== draft || result.profileId !== profileId) return;
+    economyAssistantData = result;
+    if (!economyAssistantDirty) economyAssistantDraft = { ...result.settings };
+    if (!dirty) await reloadEconomyCatalog(profileId, snapshot);
+  } catch (error) { showNotice(error.message, "error"); }
+  finally { economyAssistantBusy = false; renderEconomyAssistant(); }
+}
+
+async function runEconomyAssistant(action) {
+  if (economyAssistantBusy || !economyAssistantData || dirty || economyCatalogStale) return;
+  if (action !== "settings" && economyAssistantDirty) return;
+  const profileId = profilesData.activeProfileId;
+  const draft = economyAssistantDraft;
+  if (!draft || !Number.isInteger(draft.targetScrapPerDuplicate) || draft.targetScrapPerDuplicate < 1 || draft.targetScrapPerDuplicate > 1000000) return;
+  const snapshot = JSON.stringify(serializeModel());
+  const submitted = JSON.stringify(draft);
+  const payload = { profileId, previewToken: economyAssistantData.previewToken };
+  if (action === "settings") Object.assign(payload, draft);
+  if (action === "undo") {
+    const undo = economyAssistantData.history?.find(item => item.undoable);
+    if (!undo) return;
+    payload.id = undo.id;
+  }
+  economyAssistantBusy = true;
+  renderEconomyAssistant();
+  try {
+    const response = await fetch(`/api/economy-assistant/${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    const result = await response.json();
+    if (!response.ok || result.ok === false) throw new Error(response.status === 409 ? "The saved economy changed since this preview. Your edits are preserved. Refresh the assistant for a new preview before applying." : (result.errors || ["The assistant could not complete this action."]).join(" "));
+    if (profilesData.activeProfileId !== profileId || economyAssistantDraft !== draft || result.profileId !== profileId) return;
+    economyAssistantData = result;
+    economyAssistantDirty = JSON.stringify(draft) !== submitted;
+    if (!economyAssistantDirty) economyAssistantDraft = { ...result.settings };
+    if (action === "settings") document.getElementById("economyAssistantSuggestions").open = true;
+    await reloadEconomyCatalog(profileId, snapshot);
+    if (profilesData.activeProfileId !== profileId) return;
+    showNotice(economyCatalogStale ? "Adjustment saved. Your newer catalog edits are preserved; refresh live data before saving them." : action === "settings" ? "Assistant settings saved. Review the updated preview; no suggested changes have been applied." : action === "undo" ? "Last adjustment undone. Automatic balancing is paused." : "Preview applied to saved weights and salvage payouts.", economyCatalogStale ? "error" : "success");
+  } catch (error) { showNotice(error.message, "error"); }
+  finally { economyAssistantBusy = false; renderEconomyAssistant(); }
 }
 
 function renderEconomy() {
@@ -4688,24 +4850,35 @@ function addCollection(type) {
 }
 
 async function _saveCatalogData() {
+  if (economyAssistantBusy) throw new Error("Wait for the economy assistant to finish before saving the catalog.");
   saveButton.disabled = true;
   const submittedCatalog = JSON.stringify(serializeModel());
+  const submittedProfile = profilesData.activeProfileId;
   try {
     const response = await fetch("/api/save", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: submittedCatalog
+      body: JSON.stringify({ ...JSON.parse(submittedCatalog), profileId: submittedProfile, expectedRevision: catalogRevision })
     });
     const result = await response.json();
     if (!response.ok || !result.ok) throw new Error((result.errors || ["Save failed."]).join(" "));
+    if (profilesData.activeProfileId !== submittedProfile) return result.backups?.length || 0;
+    if (result.revision) catalogRevision = result.revision;
+    const savedRevision = catalogRevision;
     const [analyticsResponse, rolesResponse, backupsResponse] = await Promise.all([
       fetch("/api/analytics", { cache: "no-store" }),
       fetch("/api/roles", { cache: "no-store" }),
       fetch("/api/backups", { cache: "no-store" })
     ]);
-    if (analyticsResponse.ok) analytics = await analyticsResponse.json();
-    if (rolesResponse.ok) roleAwards = await rolesResponse.json();
-    if (backupsResponse.ok) backupCenter = await backupsResponse.json();
+    const [savedAnalytics, savedRoles, savedBackups] = await Promise.all([
+      analyticsResponse.ok ? analyticsResponse.json() : null,
+      rolesResponse.ok ? rolesResponse.json() : null,
+      backupsResponse.ok ? backupsResponse.json() : null
+    ]);
+    if (profilesData.activeProfileId !== submittedProfile || catalogRevision !== savedRevision) return result.backups?.length || 0;
+    if (savedAnalytics) analytics = savedAnalytics;
+    if (savedRoles) roleAwards = savedRoles;
+    if (savedBackups) backupCenter = savedBackups;
     if (JSON.stringify(serializeModel()) === submittedCatalog) markClean();
     renderAll();
     return result.backups?.length || 0;
@@ -5245,6 +5418,22 @@ document.getElementById("copyPatchButton").addEventListener("click", copyPatchNo
 document.getElementById("markPublishedButton").addEventListener("click", markPatchPublished);
 document.getElementById("saveRoleNamesButton").addEventListener("click", saveRoleNames);
 document.getElementById("saveAchievementsButton").addEventListener("click", saveAchievements);
+document.getElementById("refreshEconomyAssistantButton").addEventListener("click", loadEconomyAssistant);
+document.getElementById("previewEconomyAssistantButton").addEventListener("click", () => {
+  document.getElementById("economyAssistantSuggestions").open = true;
+  loadEconomyAssistant();
+});
+document.getElementById("saveEconomyAssistantButton").addEventListener("click", () => runEconomyAssistant("settings"));
+document.getElementById("applyEconomyAssistantButton").addEventListener("click", () => runEconomyAssistant("apply"));
+document.getElementById("undoEconomyAssistantButton").addEventListener("click", () => runEconomyAssistant("undo"));
+for (const [id, key] of [["economyAssistantGoal", "goal"], ["economyAssistantTarget", "targetScrapPerDuplicate"], ["economyAssistantAutomatic", "automatic"]]) {
+  document.getElementById(id).addEventListener("input", event => {
+    if (!economyAssistantDraft || economyAssistantBusy) return;
+    economyAssistantDraft[key] = key === "automatic" ? event.target.checked : key === "targetScrapPerDuplicate" ? event.target.valueAsNumber : event.target.value;
+    economyAssistantDirty = true;
+    renderEconomyAssistant();
+  });
+}
 document.getElementById("retryAchievementBackfillButton").addEventListener("click", async () => {
   if (achievementsSaving || achievementsDirty) return;
   const submittedProfile = profilesData.activeProfileId;
@@ -5362,7 +5551,7 @@ document.querySelectorAll("[data-preview-state]").forEach(btn => {
 window.addEventListener("resize", scaleOverlayPreview);
 
 window.addEventListener("beforeunload", event => {
-  if (!dirty && !profileDirty && !overlayDirty && !roleNamesDirty && !achievementsDirty) return;
+  if (!dirty && !profileDirty && !overlayDirty && !roleNamesDirty && !achievementsDirty && !economyAssistantDirty) return;
   event.preventDefault();
   event.returnValue = "";
 });

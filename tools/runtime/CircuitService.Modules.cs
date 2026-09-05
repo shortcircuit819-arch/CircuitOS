@@ -24,7 +24,7 @@ internal sealed partial class CircuitService
                 ["format"] = "circuitmodule",
                 ["version"] = "1",
                 ["name"] = profileName,
-                ["circuitosVersion"] = "1.1.0",
+                ["circuitosVersion"] = "1.2.0",
                 ["exportedAt"] = DateTimeOffset.UtcNow.ToString("O")
             },
             ["catalog"] = JsonNode.Parse(catalog.ToJsonString())!
@@ -48,6 +48,8 @@ internal sealed partial class CircuitService
 
         if (module["catalog"] is not JsonObject catalog)
             return Error(["Module is missing required catalog data."]);
+        catalog = (JsonObject)catalog.DeepClone();
+        catalog.Remove(EconomyAssistantEngine.StateKey);
 
         // Validate before creating anything: a corrupt or hand-edited module must not produce a broken
         // profile. A genuine CircuitOS export already passed this on save, so it round-trips cleanly.
@@ -150,7 +152,7 @@ internal sealed partial class CircuitService
             ["version"] = "1",
             ["name"] = gameName,
             ["collectionCount"] = shared.Count,
-            ["circuitosVersion"] = "1.1.0",
+            ["circuitosVersion"] = "1.2.0",
             ["exportedAt"] = DateTimeOffset.UtcNow.ToString("O")
         };
         if (!shareAll)

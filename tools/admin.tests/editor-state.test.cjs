@@ -115,14 +115,14 @@ for (const [kind, start, end, method, modelName, dirtyName] of [
     const pending = deferred();
     let persisted;
     const context = vm.createContext({
-      document: documentStub(), saveButton: {}, dirty: false, profileDirty: false, overlayDirty: false,
+      document: documentStub(), saveButton: {}, dirty: false, profileDirty: false, overlayDirty: false, catalogRevision: 'r1', economyAssistantBusy: false,
       profilesData: { activeProfileId: 'first' },
       serializeModel: () => context.model,
       fetch: async (url, options) => {
         if (options?.method === 'POST') {
           persisted = JSON.parse(options.body);
           await pending.promise;
-          return { ok: true, json: async () => ({ ok: true }) };
+          return { ok: true, json: async () => ({ ok: true, revision: 'r2' }) };
         }
         return { ok: false };
       },
@@ -138,6 +138,10 @@ for (const [kind, start, end, method, modelName, dirtyName] of [
     pending.resolve();
     await saving;
     assert.equal((persisted.config || persisted).name, 'submitted');
+    if (kind === 'catalog') {
+      assert.equal(persisted.expectedRevision, 'r1', 'Stale catalog saves need server revision protection');
+      assert.equal(context.catalogRevision, 'r2');
+    }
     assert.equal(context[dirtyName], editDuringSave);
     assert.equal(context[modelName].name, editDuringSave ? 'newer' : 'submitted');
     if (kind === 'overlay') {
@@ -194,10 +198,10 @@ test('role save preserves a further edit made while the request is pending', asy
   assert.equal(context.roleNamesDirty, true);
 });
 
-for (const flag of ['overlayDirty', 'roleNamesDirty', 'achievementsDirty']) {
+for (const flag of ['overlayDirty', 'roleNamesDirty', 'achievementsDirty', 'economyAssistantDirty']) {
   test(`refresh asks before discarding ${flag}`, async () => {
     let prompted = false;
-    const context = vm.createContext({ dirty: false, profileDirty: false, overlayDirty: false, roleNamesDirty: false, achievementsDirty: false,
+    const context = vm.createContext({ dirty: false, profileDirty: false, overlayDirty: false, roleNamesDirty: false, achievementsDirty: false, economyAssistantDirty: false,
       window: { confirm: () => { prompted = true; return false; } }, clearNotice() {},
       fetch: () => { throw new Error('Refresh must not load after discard is declined'); }
     });
@@ -208,7 +212,7 @@ for (const flag of ['overlayDirty', 'roleNamesDirty', 'achievementsDirty']) {
   });
   test(`closing warns about ${flag}`, () => {
     let listener, prevented = false;
-    const context = vm.createContext({ dirty: false, profileDirty: false, overlayDirty: false, roleNamesDirty: false, achievementsDirty: false,
+    const context = vm.createContext({ dirty: false, profileDirty: false, overlayDirty: false, roleNamesDirty: false, achievementsDirty: false, economyAssistantDirty: false,
       window: { addEventListener: (name, callback) => { listener = callback; } }
     });
     context[flag] = true;
@@ -366,4 +370,103 @@ test('viewer achievements start collapsed with an earned count and keep all prog
   detail.replaceChildren();
   vm.runInContext('renderViewerAchievements(viewer, detail)', context);
   assert.equal(detail.children[0].open, true, 'A live refresh keeps the inspector open');
+});
+
+for (const edited of [false, true]) test(`assistant catalog refresh ${edited ? 'preserves edits made during the request' : 'adopts saved weights without clearing other dirty editors'}`, async () => {
+  const pending = deferred();
+  let adopted;
+  const context = vm.createContext({ profilesData: { activeProfileId: 'one' }, dirty: false, profileDirty: true, overlayDirty: true,
+    catalogRevision: 'old', economyCatalogStale: false, model: { value: 1 },
+    serializeModel: () => context.model,
+    fetch: async () => { await pending.promise; return { ok: true, json: async () => ({ revision: 'new', components: { value: 2 } }) }; },
+    normalizeModel: payload => { adopted = payload.components.value; }, renderOverview() {}, renderEconomy() {},
+  });
+  run(context, 'async function reloadEconomyCatalog(', 'function renderEconomyAssistant(');
+  const refreshing = vm.runInContext('reloadEconomyCatalog("one", JSON.stringify(model))', context);
+  if (edited) { context.model.value = 3; context.dirty = true; }
+  pending.resolve();
+  await refreshing;
+  assert.equal(adopted, edited ? undefined : 2);
+  assert.equal(context.catalogRevision, edited ? 'old' : 'new');
+  assert.equal(context.economyCatalogStale, edited);
+  assert.equal(context.profileDirty, true);
+  assert.equal(context.overlayDirty, true);
+});
+
+test('refreshing a stale assistant preview preserves unsaved target settings', async () => {
+  const draft = { goal: 'long', automatic: false, targetScrapPerDuplicate: 7 };
+  const context = vm.createContext({ profilesData: { activeProfileId: 'one' }, economyAssistantBusy: false, economyAssistantDirty: true,
+    economyAssistantDraft: draft, economyAssistantData: { previewToken: 'old' }, dirty: false,
+    serializeModel: () => ({}), renderEconomyAssistant() {}, reloadEconomyCatalog: async () => {}, showNotice() {},
+    fetch: async () => ({ ok: true, json: async () => ({ profileId: 'one', previewToken: 'fresh', settings: { goal: 'balanced', automatic: false, targetScrapPerDuplicate: 2 } }) })
+  });
+  run(context, 'async function loadEconomyAssistant(', 'async function runEconomyAssistant(');
+  await vm.runInContext('loadEconomyAssistant()', context);
+  assert.equal(context.economyAssistantData.previewToken, 'fresh');
+  assert.equal(context.economyAssistantDraft, draft);
+  assert.equal(context.economyAssistantDirty, true);
+});
+
+test('stale assistant apply is reported without adopting catalog or clearing editors', async () => {
+  let notice;
+  const context = vm.createContext({ profilesData: { activeProfileId: 'one' }, economyAssistantBusy: false, economyAssistantDirty: false, economyCatalogStale: false,
+    economyAssistantDraft: { goal: 'balanced', automatic: false, targetScrapPerDuplicate: 2 }, economyAssistantData: { previewToken: 'old' }, dirty: false, profileDirty: true,
+    serializeModel: () => ({}), renderEconomyAssistant() {}, reloadEconomyCatalog: () => { throw new Error('Must not reload after rejected apply'); }, showNotice: text => { notice = text; },
+    fetch: async () => ({ ok: false, status: 409, json: async () => ({ errors: ['Stale preview'] }) })
+  });
+  run(context, 'async function runEconomyAssistant(', 'function renderEconomy(');
+  await vm.runInContext('runEconomyAssistant("apply")', context);
+  assert.match(notice, /changed since this preview/);
+  assert.equal(context.economyAssistantData.previewToken, 'old');
+  assert.equal(context.profileDirty, true);
+});
+
+test('catalog save cannot overwrite a switched profile during its follow-up reads', async () => {
+  const pending = deferred();
+  const reading = deferred();
+  const context = vm.createContext({ profilesData: { activeProfileId: 'one' }, economyAssistantBusy: false, catalogRevision: 'old', saveButton: {}, dirty: true,
+    serializeModel: () => ({ identicalCatalog: true }), updateTopbarSave() {}, renderAll() { throw new Error('Must not render old profile'); }, markClean: () => { context.dirty = false; },
+    fetch: async (_, options) => {
+      if (options?.method === 'POST') return { ok: true, json: async () => ({ ok: true, revision: 'saved' }) };
+      reading.resolve(); await pending.promise;
+      return { ok: true, json: async () => ({ oldProfile: true }) };
+    }
+  });
+  run(context, 'async function _saveCatalogData(', 'async function saveConfiguration(');
+  const saving = vm.runInContext('_saveCatalogData()', context);
+  await reading.promise;
+  context.profilesData.activeProfileId = 'two';
+  const current = context.analytics = { newProfile: true };
+  pending.resolve();
+  await saving;
+  assert.equal(context.analytics, current);
+  assert.equal(context.dirty, true);
+});
+
+test('failed catalog refresh after an assistant change keeps its old revision blocked', async () => {
+  const context = vm.createContext({ profilesData: { activeProfileId: 'one' }, catalogRevision: 'old', economyCatalogStale: false,
+    fetch: async () => ({ ok: false }),
+  });
+  run(context, 'async function reloadEconomyCatalog(', 'function renderEconomyAssistant(');
+  await assert.rejects(vm.runInContext('reloadEconomyCatalog("one", "{}")', context), /could not refresh/);
+  assert.equal(context.catalogRevision, 'old');
+  assert.equal(context.economyCatalogStale, true);
+});
+
+test('assistant keeps suggestion details collapsed and summarizes estimates outside the table', () => {
+  const document = documentStub();
+  const context = vm.createContext({ document, systemProfile: { currencyName: 'Scrap' }, economyAssistantBusy: false, economyAssistantDirty: false, economyCatalogStale: false, dirty: false,
+    economyAssistantDraft: { goal: 'balanced', automatic: false, targetScrapPerDuplicate: 5 },
+    economyAssistantData: { settings: { automatic: false }, status: 'Ready', summary: { currentScrapPerDuplicate: 2.5, estimatedDuplicateChance: 0.25 }, history: [],
+      recommendations: [{ name: 'Cards', field: 'salvageValue', before: 2, after: 3, reason: 'Target payout' }] },
+    element: (tag, className, text) => Object.assign(new Element(), { tagName: tag, className, textContent: text })
+  });
+  run(context, 'function renderEconomyAssistant(', 'async function loadEconomyAssistant(');
+  vm.runInContext('renderEconomyAssistant()', context);
+  assert.equal(document.getElementById('economyAssistantSuggestionSummary').textContent, 'Suggested adjustments · 1 change');
+  assert.equal(Boolean(document.getElementById('economyAssistantSuggestions').open), false);
+  assert.match(document.getElementById('economyAssistantEstimate').textContent, /Estimated.*2.5 Scrap.*25.0%/);
+  document.getElementById('economyAssistantSuggestions').open = true;
+  vm.runInContext('renderEconomyAssistant()', context);
+  assert.equal(document.getElementById('economyAssistantSuggestions').open, true);
 });

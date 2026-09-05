@@ -198,6 +198,17 @@ p { color: var(--muted); }
 .viewer-achievement.earned { border-left: 3px solid var(--accent); }
 .viewer-achievement p { margin: 0; }
 .viewer-achievement small { color: var(--muted); }
+.economy-assistant { margin-bottom: 24px; }
+.economy-assistant-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; margin: 20px 0; }
+.economy-assistant-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0; }
+.economy-assistant-history { margin-top: 18px; }
+.economy-assistant-history summary { cursor: pointer; font-weight: 700; }
+.economy-assistant-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.economy-assistant-table th, .economy-assistant-table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.economy-assistant-table td:last-child { color: var(--muted); }
+.economy-assistant-table-wrap { overflow-x: auto; margin-top: 16px; }
+.economy-history-item { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.economy-history-item small { display: block; color: var(--muted); margin-top: 4px; }
 .health-list { display: grid; gap: 10px; margin-top: 22px; }
 .health-item { display: flex; gap: 10px; padding: 8px 2px; color: var(--muted); }
 .health-item::before { content: ""; flex: 0 0 auto; width: 7px; height: 7px; margin-top: 5px; border-radius: 50%; background: var(--green); }

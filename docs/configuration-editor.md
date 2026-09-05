@@ -60,6 +60,13 @@ changes. Simulations are limited to 100,000 redeems and never read or modify a
 viewer inventory. When a collection defines rarity tiers, both the breakdown
 panel and the simulation weight items by their tier.
 
+## Economy Assistant
+
+The 1.2 development build adds guided collecting-rate and Scrap payout tuning to **Economy**.
+Preview suggestions, choose an explicit payout target, and optionally enable gradual automatic
+balancing. See the [Economy Assistant guide](economy-assistant.md) for observation limits,
+existing-duplicate payout behavior, and safe undo.
+
 ## Achievements
 
 Open **Achievements** for the selected profile to configure automatic collection
