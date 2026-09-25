@@ -31,26 +31,21 @@ The missing piece is the **spend side** — that's what this roadmap builds towa
 ## The path (all local)
 
 **Release order: 1.1 achievements, then 1.2 Economy Assistant, then 1.3 → 1.4 → 2.0.**
-The owner chose achievements first and replaced the detailed analytics proposal with guided
-balancing. These headings now match application release numbers; the original planning labels
-had achievements at 1.2 and analytics at 1.1.
+The original planning labels were reversed; these headings now match application versions.
 
-**Critical path to the store: `1.3 → 1.4 → 2.0`.** Achievements and the assistant do not gate it.
+**Critical path to the store: `1.3 → 1.4 → 2.0`.**
 
 ### 1.1 — Achievements & badges
 
-The **1.1.0 candidate** is prepared and parked for dev testing: collection badges, custom goals,
-Scrap rewards, tracked-pull milestones, existing-viewer backfill, chat commands and overlay
-celebrations. Publication is paused until approved.
+Version 1.1.0 adds collection milestones, custom goals, optional Scrap rewards, tracked-pull
+milestones, existing-viewer backfill, chat commands and overlay celebrations.
 
 ### 1.2 — Economy Assistant
 
-In a separate development line, a compact assistant suggests permanent collection weights and
-Scrap salvage payouts. Streamers choose collecting pace and a payout target; optional automatic
-adjustments are gradual, sample-gated and recorded, with undo. Existing balances, items and badges
-remain intact. Current inventory summaries support the suggestions; a large activity dashboard
-is no longer the goal. Accumulating Scrap alone is not evidence of inflation, especially before
-there is a shop. See the [scope](analytics-1.2-scope.md) and [release separation](release-train.md).
+Implemented on a separate, unpublished development branch. Helps streamers choose collecting
+pace and Scrap salvage payouts through explained suggestions and optional bounded automatic
+adjustments. Includes catalog autosave/undo and clearer setup guidance. Existing inventories,
+badges and balances are preserved. A detailed activity dashboard is not the goal.
 
 ### 1.3 — Trading & gifting  *(critical path)*
 Local, atomic transfers of items and currency between viewers in the channel. A strong engagement

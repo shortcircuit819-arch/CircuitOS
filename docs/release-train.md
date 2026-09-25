@@ -1,10 +1,10 @@
 # Staggered 1.1 and 1.2 releases
 
-The owner has paused publication while testing the achievements release.
+The owner authorized 1.1 publication on September 20, 2026. Version 1.1.0 is public; 1.2 remains unpublished.
 
 | Line | Branch | Purpose |
 | --- | --- | --- |
-| 1.1 | `release/1.1` | Achievements candidate; testing and fixes only |
+| 1.1 | `release/1.1` | Released achievements line; maintenance fixes only |
 | 1.2 | `feature/1.2-analytics` | Economy Assistant development, based on the 1.1 candidate |
 
 Use separate checkouts, data directories, and ports for each line. The original checkout
@@ -15,6 +15,6 @@ the rolling build output folder so packaging a later version cannot overwrite a 
 Fixes found during 1.1 testing land on `release/1.1` and are carried forward to the analytics
 branch. Economy Assistant features do not go back into the 1.1 release branch.
 
-Publish 1.1 only after the owner approves the tested candidate. Then stabilize and separately
+Version 1.1 is published. Stabilize and separately
 approve 1.2. There is no scheduled or automatic publication. Version 1.2 must support data
 upgraded by 1.1; do not use a newer build's test data to assess older-version compatibility.

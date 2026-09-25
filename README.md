@@ -66,7 +66,7 @@ Include your app version, install type, reproduction steps, and a redacted diagn
 
 ## What's next
 
-The 1.1.0 achievements candidate is parked for testing. The separate 1.2.0 development line adds the [Economy Assistant](docs/economy-assistant.md), including Scrap payout tuning. These releases will be tested and published separately. Trading and gifting, economy transaction history, and purchase safeguards build toward the proposed 2.0 Shop and Currency Workshop. See the [roadmap](docs/roadmap.md) for the planned sequence; future features have no promised release dates.
+Version 1.1.0 adds achievements and badges, including awards for existing viewers. The separate, unpublished 1.2.0 development line adds the [Economy Assistant](docs/economy-assistant.md), including Scrap payout tuning. Trading and gifting, economy transaction history, and purchase safeguards build toward the proposed 2.0 Shop and Currency Workshop. See the [roadmap](docs/roadmap.md) for the planned sequence; future features have no promised release dates.
 
 CircuitOS remains local-first, with optional bring-your-own Appwrite storage. Hosted cloud, online viewer profiles, and an online module marketplace are parked. A Twitch extension remains a stretch goal.
 
