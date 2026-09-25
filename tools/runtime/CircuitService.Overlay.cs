@@ -10,8 +10,9 @@ internal sealed partial class CircuitService
         var config = _store.TryRead(DataKeys.OverlayConfig);
         if (config is null && _localStore is not null)
         {
+            // Profiles made outside first-run have no template; the editor supplies its own defaults.
             var templatePath = Path.Combine(_localStore.DataPath, "overlay-config.template.json");
-            config = ReadLocalJsonFile(templatePath);
+            if (File.Exists(templatePath)) config = ReadLocalJsonFile(templatePath);
         }
         config ??= new JsonObject();
         return new JsonObject { ["ok"] = true, ["isConfigured"] = _store.Exists(DataKeys.OverlayConfig), ["config"] = config };

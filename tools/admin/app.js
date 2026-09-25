@@ -2697,7 +2697,7 @@ function renderEconomyAssistant() {
   const count = data?.recommendations?.length || 0;
   document.getElementById("economyAssistantSuggestionSummary").textContent = `Suggested adjustments · ${count} ${count === 1 ? "change" : "changes"}`;
   const estimate = document.getElementById("economyAssistantEstimate");
-  estimate.textContent = data ? `Estimated average payout: ${formatNumber(data.summary?.currentScrapPerDuplicate)} ${systemProfile.currencyName}/duplicate · Estimated duplicates in permanent pulls: ${(Number(data.summary?.estimatedDuplicateChance || 0) * 100).toFixed(1)}%.${data.summary?.payoutWeighting?.includes("no duplicate evidence") ? " Base-rate fallback; no duplicate evidence yet." : ""}` : "";
+  estimate.textContent = data ? `Estimated average payout: ${Number(data.summary?.currentScrapPerDuplicate || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${systemProfile.currencyName}/duplicate · Estimated duplicates in permanent pulls: ${(Number(data.summary?.estimatedDuplicateChance || 0) * 100).toFixed(1)}%.${data.summary?.payoutWeighting?.includes("no duplicate evidence") ? " Base-rate fallback; no duplicate evidence yet." : ""}` : "";
   if (!data) return;
   if (data.settings.automatic) preview.append(element("p", "profile-help", `Automatic balancing waits for at least ${data.automatic?.minimumPulls || 100} new tracked pulls and ${data.automatic?.cooldownHours || 24} hours between adjustments.`));
   {
@@ -2823,7 +2823,7 @@ function renderEconomy() {
   for (const row of collectionRows.sort((a, b) => b.currentUnclaimedScrap - a.currentUnclaimedScrap)) {
     const wrapper = element("div", "economy-row");
     wrapper.append(element("strong", "", row.displayName));
-    wrapper.append(element("span", "economy-number", `${row.duplicateUnits} extras`));
+    wrapper.append(element("span", "economy-number", `${row.duplicateUnits} ${row.duplicateUnits === 1 ? "extra" : "extras"}`));
     wrapper.append(element("span", "economy-number", `${row.currentUnclaimedScrap} ${systemProfile.currencyName}`));
     const bar = element("div", "economy-bar");
     const fill = document.createElement("span");
