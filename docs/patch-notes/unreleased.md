@@ -15,4 +15,3 @@ Development notes; not published.
 - Only one copy can use a data folder at a time. Opening CircuitOS again brings the running window forward.
 - A log file and **Copy help report** make problems easier to look into. Neither includes viewer names, logins or keys.
 - A small "Update ready" button appears when a new version is available.
-- After switching games, the Overlay Editor shows and saves the selected game's overlay without a restart.
