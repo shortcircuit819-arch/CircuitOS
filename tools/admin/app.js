@@ -1744,7 +1744,8 @@ async function loadConfiguration(force = false) {
   systemProfile = normalizeProfile(profilePayload.profile);
   profileConfigured = Boolean(profilePayload.isConfigured);
   profileDirty = false;
-  overlayConfig = overlayPayload?.config ?? {
+  // A game with no saved overlay settings returns an empty object, which the editor cannot use.
+  overlayConfig = overlayPayload?.config?.appearance ? overlayPayload.config : {
     schemaVersion: 1, enabled: true,
     layout: { position: "bottom-center", width: 1500, minHeight: 178, offsetX: 0, offsetY: 54 },
     timing: { displaySeconds: 8, enterMilliseconds: 620, exitMilliseconds: 430 },
@@ -2375,7 +2376,7 @@ async function createProfile() {
     const result = await response.json();
     if (!response.ok || !result.ok) throw new Error((result.errors || ["Create failed."]).join(" "));
     await loadProfiles();
-    showNotice(`Profile "${result.name}" created.`, "success");
+    showNotice(`Profile "${result.name}" created with a starter collection. Switch to it to add your own items.`, "success");
   } catch (error) {
     showNotice(error.message, "error");
   }

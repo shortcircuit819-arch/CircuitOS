@@ -132,6 +132,9 @@ internal static class Program
 
         PublishOverlayStaticsForLiveProfiles(options.OverlayPath, overlayDataPath, store);
 
+        try { service.RecoverEmptyProfile(store.ActiveProfileId); }
+        catch (Exception ex) { Console.Error.WriteLine($"Could not set up the selected profile: {ex.Message}"); }
+
         if (!store.Exists(DataKeys.Catalog))
         {
             var where = store is ILocalDataStore local ? Path.Combine(local.DataPath, "components.json") : "the Appwrite profile_data table";
