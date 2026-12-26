@@ -374,6 +374,7 @@ internal sealed partial class CircuitService
                 lock (InventoryLock(profileId))
                 {
                     var live = _store.ReadProfileDataStrict(profileId, DataKeys.Inventory) ?? new JsonObject();
+                    catalog = _store.ReadProfileDataStrict(profileId, DataKeys.Catalog) ?? throw new InvalidDataException("Catalog is missing.");
                     var salvage = CommandEngine.Salvage(catalog, live, ctx, viewerId, viewerName, JsonUtil.String(request, "arg"));
                     if (salvage.Mutated) WriteProfileData(profileId, DataKeys.Inventory, live);
                     salvageMessage = salvage.Message;
@@ -433,6 +434,8 @@ internal sealed partial class CircuitService
             {
                 // Re-read the inventory INSIDE the lock so a concurrent pull or admin edit can't be lost.
                 var live = _store.ReadProfileDataStrict(profileId, DataKeys.Inventory) ?? new JsonObject();
+                catalog = _store.ReadProfileDataStrict(profileId, DataKeys.Catalog) ?? throw new InvalidDataException("Catalog is missing.");
+                boost = _store.ReadProfileDataStrict(profileId, DataKeys.Boost) ?? new JsonObject();
                 achievementSettings = AchievementSettings(_store.ReadProfileDataStrict(profileId, DataKeys.Profile));
                 if (live.ContainsKey(viewerId) && live[viewerId] is not JsonObject)
                     throw new InvalidDataException("Existing viewer record must be an object.");
@@ -460,6 +463,7 @@ internal sealed partial class CircuitService
                 onInventoryWriteStarted?.Invoke();
                 WriteProfileData(profileId, DataKeys.Inventory, live);
             }
+            QueueAutomaticEconomyAdjustment(profileId, catalog);
             WriteOverlayState(profileId, redemption, viewerName, now,
                 JsonUtil.Bool(achievementSettings, "overlay") ? achievementAwards : new JsonArray());
             if (cooldownSeconds > 0 && !string.IsNullOrWhiteSpace(viewerId)) _lastRedeem[cooldownKey] = now;
@@ -660,38 +664,61 @@ internal sealed partial class CircuitService
 
     public JsonObject GetConfiguration()
     {
-        var components = _store.ReadRequired(DataKeys.Catalog);
-        var boost = _store.TryRead(DataKeys.Boost) ?? DefaultBoost();
-        return new JsonObject
+        var target = _store.ForProfile(_store.ActiveProfileId);
+        lock (InventoryLock(target.ActiveProfileId))
         {
-            ["components"] = components,
-            ["boost"] = boost,
-            ["validationErrors"] = ToJsonArray(ValidateConfiguration(components, boost)),
-            ["dataPath"] = DisplayDataPath,
-            ["loadedAtUtc"] = DateTime.UtcNow.ToString("O")
-        };
+            var components = target.ReadRequired(DataKeys.Catalog);
+            var boost = target.TryRead(DataKeys.Boost) ?? DefaultBoost();
+            return new JsonObject
+            {
+                ["profileId"] = target.ActiveProfileId, ["revision"] = EconomyRevision(components, boost),
+                ["components"] = components,
+                ["boost"] = boost,
+                ["validationErrors"] = ToJsonArray(ValidateConfiguration(components, boost)),
+                ["dataPath"] = DisplayDataPath,
+                ["loadedAtUtc"] = DateTime.UtcNow.ToString("O")
+            };
+        }
     }
 
     public ServiceResult SaveConfiguration(JsonObject request)
     {
-        var components = request["components"] as JsonObject;
-        var boost = request["boost"] as JsonObject;
-        var errors = ValidateConfiguration(components, boost);
-        if (errors.Count > 0) return Error(errors);
-        var timestamp = Timestamp();
-        var componentBackup = _store.WriteAtomic(DataKeys.Catalog, components!, "components", timestamp);
-        var boostBackup = _store.WriteAtomic(DataKeys.Boost, boost!, "featured-boost", timestamp);
-        var backups = new JsonArray();
-        if (!string.IsNullOrWhiteSpace(componentBackup)) backups.Add(componentBackup);
-        if (!string.IsNullOrWhiteSpace(boostBackup)) backups.Add(boostBackup);
-        return Ok(new JsonObject
+        var profileId = _store.ActiveProfileId;
+        if (request.ContainsKey("profileId") && JsonUtil.String(request, "profileId") != profileId) return Error(["The edited profile changed. Reload before saving."], 409);
+        var target = _store.ForProfile(profileId);
+        lock (InventoryLock(profileId))
         {
-            ["ok"] = true, ["savedAtUtc"] = DateTime.UtcNow.ToString("O"), ["backups"] = backups
-        });
+            var current = target.ReadProfileDataStrict(profileId, DataKeys.Catalog) ?? new JsonObject();
+            var currentBoost = target.ReadProfileDataStrict(profileId, DataKeys.Boost) ?? DefaultBoost();
+            if ((current.ContainsKey(EconomyAssistantEngine.StateKey) || request.ContainsKey("expectedRevision"))
+                && (JsonUtil.String(request, "expectedRevision") != EconomyRevision(current, currentBoost)
+                    || JsonUtil.String(request, "profileId") != profileId)) return Error(["Configuration changed since this editor loaded. Reload before saving."], 409);
+            var components = request["components"]?.DeepClone() as JsonObject;
+            var boost = request["boost"] as JsonObject;
+            var errors = ValidateConfiguration(components, boost);
+            if (errors.Count > 0) return Error(errors);
+            components!.Remove(EconomyAssistantEngine.StateKey);
+            if (current.ContainsKey(EconomyAssistantEngine.StateKey))
+            {
+                var state = EconomyState(current);
+                ResetEconomySample(state, components, target.ReadProfileDataStrict(profileId, DataKeys.Inventory) ?? new JsonObject(), DateTimeOffset.UtcNow, true);
+                components[EconomyAssistantEngine.StateKey] = state;
+            }
+            var timestamp = Timestamp();
+            var componentBackup = target.WriteAtomic(DataKeys.Catalog, components!, "components", timestamp);
+            var boostBackup = target.WriteAtomic(DataKeys.Boost, boost!, "featured-boost", timestamp);
+            var backups = new JsonArray();
+            if (!string.IsNullOrWhiteSpace(componentBackup)) backups.Add(componentBackup);
+            if (!string.IsNullOrWhiteSpace(boostBackup)) backups.Add(boostBackup);
+            return Ok(new JsonObject
+            {
+                ["ok"] = true, ["savedAtUtc"] = DateTime.UtcNow.ToString("O"), ["backups"] = backups, ["revision"] = EconomyRevision(components, boost)
+            });
+        }
     }
 
     private static bool TryNumber(JsonNode? node, out double value) =>
-        double.TryParse(node?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+        double.TryParse(node?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out value) && double.IsFinite(value);
     private static bool TryInteger(JsonNode? node, out long value) =>
         long.TryParse(node?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
     private static bool TryBool(JsonNode? node, out bool value) => bool.TryParse(node?.ToString(), out value);

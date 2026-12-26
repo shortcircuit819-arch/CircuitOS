@@ -112,6 +112,8 @@ try
     TestTwitchTokenReEncryptOnLoad();
     ReviewRegressionTests.Run();
     AchievementTests.Run();
+    EconomyAssistantTests.Run();
+    EconomyAssistantSafetyTests.Run();
     AchievementIntegrationTests.Run();
 
     Console.WriteLine("Smoke tests passed: first run is safe, the pull + redemption + command engines behave, collection packs round-trip, profiles survive missing metadata, and the Appwrite + Twitch config loaders behave.");
