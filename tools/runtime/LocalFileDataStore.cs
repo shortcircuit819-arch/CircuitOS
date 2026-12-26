@@ -410,7 +410,7 @@ internal sealed class LocalFileDataStore : ILocalDataStore
             if (File.Exists(path) && keepRollingBackup)
                 WhenFree(() => File.Replace(temporary, path, path + ".bak"));
             else
-                File.Move(temporary, path, overwrite: true); // atomic same-volume swap (MoveFileEx)
+                WhenFree(() => File.Move(temporary, path, overwrite: true)); // atomic same-volume swap (MoveFileEx)
         }
         finally
         {
@@ -545,8 +545,9 @@ internal sealed class LocalFileDataStore : ILocalDataStore
 
     private static void WhenFree(Action action) => WhenFree(() => { action(); return true; });
 
-    // ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION, and ERROR_UNABLE_TO_REMOVE_REPLACED,
-    // which a swap reports while a reader has the file open. All four leave the files as they were.
+    // ERROR_SHARING_VIOLATION and ERROR_LOCK_VIOLATION, plus what swaps report while a reader has the file
+    // open: ERROR_ACCESS_DENIED (move) and ERROR_UNABLE_TO_REMOVE_REPLACED (replace). All four leave the
+    // files as they were.
     private static bool IsBusy(Exception error) =>
         OperatingSystem.IsWindows()
         && error is IOException or UnauthorizedAccessException
