@@ -35,6 +35,7 @@ const defaultSystemProfile = {
   redeemCooldownSeconds: 120,
   redeemDupProtectionTurns: 0,
   redemptionCost: 100,
+  giftingEnabled: true,
   theme: "midnight",
   accent: "#ff1a24",
   designOverrides: {},
@@ -46,7 +47,8 @@ const defaultSystemProfile = {
     balance: "scrap",
     collection: "collection",
     salvage: "salvage",
-    badges: "badges"
+    badges: "badges",
+    gift: "gift"
   },
   messages: {
     redeemSuccess: "⚡ Scan complete: @{viewer} found {item} [{collection}]. Progress: {owned}/{total}.{duplicateText}",
@@ -61,7 +63,15 @@ const defaultSystemProfile = {
     salvageUsage: "@{viewer} usage: !{salvageCommand} <{collectionSingular}> or !{salvageCommand} all",
     nothingToSalvage: "@{viewer} you have no extra copies to salvage in {selection}.",
     salvageSuccess: "@{viewer} salvaged {count} extra {itemWord} for {earned} {currency}. Balance: {balance}.",
-    variantPull: ""
+    variantPull: "",
+    giftUsage: "@{viewer} usage: !{giftCommand} @name <{itemSingular}> or !{giftCommand} @name <amount> {currency}",
+    giftItemSuccess: "🎁 @{viewer} gave {item} to @{recipient}!",
+    giftCurrencySuccess: "🎁 @{viewer} gave {amount} {currency} to @{recipient}! Balance: {balance}.",
+    giftSelf: "@{viewer} you can't send a gift to yourself.",
+    giftUnknownViewer: "@{viewer} that viewer has no saved {itemPlural} yet, so they can't receive gifts.",
+    giftItemNotOwned: "@{viewer} you don't own {item}.",
+    giftInvalidAmount: "@{viewer} gift a whole number of {currency}, 1 or more.",
+    giftInsufficientFunds: "@{viewer} you don't have enough {currency}. Balance: {balance}."
   },
   colors: {
     background: "#000d19",
@@ -87,12 +97,20 @@ const messageDefinitions = {
   collectionSummary: { label: "Collection summary", description: "The first collection-detail response line.", placeholders: ["viewer", "collection", "owned", "total", "status", "availability"] },
   salvageUsage: { label: "Salvage command usage", description: "Usage guidance when no salvage target is supplied.", placeholders: ["viewer", "salvageCommand", "collectionSingular"] },
   nothingToSalvage: { label: "Nothing to salvage", description: "Sent when the selected collection has no extra copies.", placeholders: ["viewer", "selection"] },
-  salvageSuccess: { label: "Salvage success", description: "Sent after duplicates are converted into currency.", placeholders: ["viewer", "count", "itemWord", "earned", "currency", "balance"] }
+  salvageSuccess: { label: "Salvage success", description: "Sent after duplicates are converted into currency.", placeholders: ["viewer", "count", "itemWord", "earned", "currency", "balance"] },
+  giftUsage: { label: "Gift command usage", description: "Usage guidance when the recipient or gift is missing.", placeholders: ["viewer", "giftCommand", "itemSingular", "currency"] },
+  giftItemSuccess: { label: "Item gifted", description: "Sent after one copy of an item moves to another viewer.", placeholders: ["viewer", "recipient", "item"] },
+  giftCurrencySuccess: { label: "Currency gifted", description: "Sent after currency moves to another viewer. {balance} is the sender's new balance.", placeholders: ["viewer", "recipient", "amount", "currency", "balance"] },
+  giftSelf: { label: "Gift to yourself", description: "Sent when a viewer names themselves as the recipient.", placeholders: ["viewer"] },
+  giftUnknownViewer: { label: "Gift recipient not found", description: "Sent when the recipient has no saved inventory.", placeholders: ["viewer", "itemPlural"] },
+  giftItemNotOwned: { label: "Gifted item not owned", description: "Sent when the sender has no copy of the item.", placeholders: ["viewer", "item"] },
+  giftInvalidAmount: { label: "Invalid gift amount", description: "Sent when the amount is zero, negative, or not a whole number.", placeholders: ["viewer", "currency"] },
+  giftInsufficientFunds: { label: "Not enough currency to gift", description: "Sent when the amount is more than the sender's balance.", placeholders: ["viewer", "currency", "balance"] }
 };
 
 const placeholderDescriptions = {
   viewer: "The viewer's current display name.",
-  item: "The item that was pulled.",
+  item: "The item this message is about.",
   collection: "The collection display name.",
   owned: "Unique items the viewer owns in this collection.",
   total: "Total items available in this collection.",
@@ -112,7 +130,11 @@ const placeholderDescriptions = {
   selection: "The collection or all-collections salvage target.",
   count: "Number of duplicate items consumed.",
   itemWord: "The singular or plural item word for the result.",
-  earned: "Currency earned by the salvage operation."
+  earned: "Currency earned by the salvage operation.",
+  itemSingular: "The configured singular item term, such as component or card.",
+  giftCommand: "The configured gift chat command.",
+  recipient: "The display name of the viewer receiving the gift.",
+  amount: "Amount of currency gifted."
 };
 
 let collections = [];
@@ -774,6 +796,8 @@ function applySystemProfile() {
   if (redemptionCostInput) redemptionCostInput.value = systemProfile.redemptionCost ?? 100;
   document.getElementById("overviewEconomyKicker").textContent = `${systemProfile.currencyName.toUpperCase()} & DUPLICATES`;
   document.getElementById("collectionEconomyKicker").textContent = `UNCLAIMED ${systemProfile.currencyName.toUpperCase()}`;
+  const giftingInput = document.getElementById("profileGifting");
+  if (giftingInput) giftingInput.checked = systemProfile.giftingEnabled !== false;
   document.getElementById("overviewEconomyTitle").textContent = `${systemProfile.currencyName} & Duplicates`;
   document.getElementById("collectionEconomyTitle").textContent = `Unclaimed ${systemProfile.currencyName} by ${titleCase(systemProfile.collectionSingular)}`;
   document.getElementById("currencyLeaderTitle").textContent = `Top ${systemProfile.currencyName} Balances`;
@@ -825,7 +849,8 @@ function renderProfile() {
     balance: "Balance",
     collection: "Collection detail",
     salvage: "Salvage",
-    badges: "Achievements / badges"
+    badges: "Achievements / badges",
+    gift: "Gift"
   };
   const commandGrid = document.getElementById("profileCommands");
   commandGrid.replaceChildren();
@@ -887,6 +912,7 @@ function updateProfileFromInputs() {
   systemProfile.redeemCooldownSeconds = Math.max(0, Math.min(3600, Number(document.getElementById("profileCooldown").value) || 0));
   systemProfile.redeemDupProtectionTurns = Math.max(0, Math.min(20, Number(document.getElementById("profileDupProtection").value) || 0));
   systemProfile.redemptionCost = Math.max(1, Math.min(1000000, Number(document.getElementById("profileRedemptionCost").value) || 100));
+  systemProfile.giftingEnabled = document.getElementById("profileGifting").checked;
   profileDirty = true;
   applySystemProfile();
   renderProfilePreview();
@@ -995,7 +1021,11 @@ function sampleMessage(template) {
     selection: `Basic ${titleCase(systemProfile.collectionSingular)}`,
     count: "3",
     itemWord: systemProfile.itemPlural,
-    earned: "6"
+    earned: "6",
+    itemSingular: systemProfile.itemSingular,
+    giftCommand: systemProfile.commands.gift,
+    recipient: "Friend",
+    amount: "10"
   };
   return String(template || "").replace(/\{([a-zA-Z][a-zA-Z0-9]*)\}/g, (token, key) => samples[key] ?? token);
 }
@@ -1415,7 +1445,8 @@ function blankWizardProfile() {
     balance: "balance",
     collection: "collection",
     salvage: "salvage",
-    badges: "badges"
+    badges: "badges",
+    gift: "gift"
   };
   return profile;
 }
@@ -5585,7 +5616,7 @@ document.getElementById("backupFilter").addEventListener("change", renderBackups
 document.getElementById("refreshBackupsButton").addEventListener("click", () => refreshBackupIndex().catch(error => showNotice(error.message, "error")));
 document.getElementById("downloadBackupButton").addEventListener("click", downloadSelectedBackup);
 document.getElementById("restoreBackupButton").addEventListener("click", restoreSelectedBackup);
-for (const id of ["profileGameName", "profileAdminName", "profileRedemptionName", "profileItemSingular", "profileItemPlural", "profileCollectionSingular", "profileCollectionPlural", "profileCurrencyName", "profileCooldown", "profileDupProtection", "profileRedemptionCost"]) {
+for (const id of ["profileGameName", "profileAdminName", "profileRedemptionName", "profileItemSingular", "profileItemPlural", "profileCollectionSingular", "profileCollectionPlural", "profileCurrencyName", "profileCooldown", "profileDupProtection", "profileRedemptionCost", "profileGifting"]) {
   document.getElementById(id).addEventListener("input", updateProfileFromInputs);
 }
 document.getElementById("saveProfileButton").addEventListener("click", saveSystemProfile);

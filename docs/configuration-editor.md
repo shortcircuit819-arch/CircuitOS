@@ -179,9 +179,9 @@ in your actual scene after saving your overlay settings.
 
 ## Message Templates
 
-The Messages screen edits 13 viewer-facing chat templates for pulls (including
+The Messages screen edits 21 viewer-facing chat templates for pulls (including
 the optional variant-pull message), completions, inventory, balance, duplicates,
-collection details, and salvage. Each template has a whitelist of supported
+collection details, salvage, and [gifting](gifting.md). Each template has a whitelist of supported
 placeholders, a rendered sample, 450-character validation, an individual Reset
 control, and Reset All Messages. The variant-pull message is optional — leaving
 it blank disables that extra line.

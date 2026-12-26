@@ -239,7 +239,7 @@ internal static class RedemptionEngine
 
     // Silently records any collection the viewer already completed before this pull, so a
     // collection finished off-engine still counts (and won't re-fire as "newly completed").
-    private static void SeedExistingCompletions(JsonObject components, JsonObject collections, JsonObject completed, DateTimeOffset now)
+    internal static void SeedExistingCompletions(JsonObject components, JsonObject collections, JsonObject completed, DateTimeOffset now)
     {
         var recordedAt = now.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
         foreach (var (key, value) in collections)

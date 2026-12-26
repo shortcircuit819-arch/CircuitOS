@@ -70,7 +70,7 @@ During upgrade, CircuitOS preserves existing command names and chooses an unused
 
 ## Announcements and overlay
 
-**Announce new awards in chat** and **Celebrate new awards on the overlay** are independent switches. They apply to newly reached achievements during a live pull. Disabling either presentation option does not disable earning or rewards.
+**Announce new awards in chat** and **Celebrate new awards on the overlay** are independent switches. They apply to newly reached achievements during a live pull. Achievements reached by [receiving a gift](gifting.md) are announced in chat only. Disabling either presentation option does not disable earning or rewards.
 
 The overlay shows up to three achievement cards with the pull reveal and summarizes additional awards. The Overlay Editor's achievement preview uses sample data; it does not grant badges or rewards. See [OBS setup](obs-lower-quarter.md) for the Browser Source instructions.
 

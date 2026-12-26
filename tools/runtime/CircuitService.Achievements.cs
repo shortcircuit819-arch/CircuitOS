@@ -32,18 +32,17 @@ internal sealed partial class CircuitService
                 lock (InventoryLock(p.Id))
                 {
                     var raw = _store.ReadProfileDataStrict(p.Id, DataKeys.Profile);
-                    if (raw is not null && (raw["commands"] as JsonObject)?["badges"] is null)
+                    if (raw is not null)
                     {
                         var commands = raw["commands"] as JsonObject;
                         if (raw["commands"] is not null && commands is null)
                             throw new InvalidDataException("Profile commands must be an object.");
                         commands ??= new JsonObject();
-                        var alias = "badges";
-                        for (var suffix = 2; usedCommands.Contains(alias); suffix++) alias = $"badges-{suffix}";
-                        commands["badges"] = alias;
-                        raw["commands"] = commands;
-                        _store.WriteProfileData(p.Id, DataKeys.Profile, raw);
-                        usedCommands.Add(alias);
+                        if (AddMissingCommands(commands, usedCommands))
+                        {
+                            raw["commands"] = commands;
+                            _store.WriteProfileData(p.Id, DataKeys.Profile, raw);
+                        }
                     }
                     profiles.Add(ReconcileAchievements(p.Id));
                 }
