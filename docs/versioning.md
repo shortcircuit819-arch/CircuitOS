@@ -1,6 +1,6 @@
 # CircuitOS versioning
 
-Current source version and latest published stable release: **1.2.0**. Version 1.0.0 shipped August 19, 2026. Application versions and saved-data schema versions are tracked separately.
+Current source version and latest published stable release: **1.3.0**. Version 1.0.0 shipped August 19, 2026. Application versions and saved-data schema versions are tracked separately.
 
 ## Version format
 
