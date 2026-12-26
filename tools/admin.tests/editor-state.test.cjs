@@ -367,3 +367,34 @@ test('viewer achievements start collapsed with an earned count and keep all prog
   vm.runInContext('renderViewerAchievements(viewer, detail)', context);
   assert.equal(detail.children[0].open, true, 'A live refresh keeps the inspector open');
 });
+
+test('viewer Scrap history shows signed changes, reasons and balances as plain text', () => {
+  const detail = new Element();
+  const context = vm.createContext({ viewerScrapHistoryOpen: false, systemProfile: { currencyName: 'Points' },
+    element: (tag, className, text) => Object.assign(new Element(), { tagName: tag, className, textContent: text, open: false }),
+    detail, viewer: { scrapHistory: [
+      { atUtc: '2026-12-26T12:02:00Z', amount: -4, reason: 'gift-sent', balance: 8, detail: '<img src=x onerror=alert(1)>' },
+      { atUtc: '2026-12-26T12:01:00Z', amount: 5, reason: 'salvage', balance: 12 },
+      { atUtc: 'broken', amount: 0, reason: 'opening', balance: 7 }
+    ] }
+  });
+  run(context, 'function scrapReasonLabel(', 'function renderViewerDetail(');
+  run(context, 'function formatRoleDate(', 'function renderRoleAwards(');
+  vm.runInContext('renderViewerScrapHistory(viewer, detail)', context);
+  const section = detail.children[0];
+  assert.equal(section.open, false);
+  assert.equal(section.children[0].textContent, 'Points history · 3 recent');
+  const rows = section.children.filter(node => node.className === 'viewer-scrap-entry')
+    .map(row => [row.children[0].children[0].textContent, row.children[1].textContent, row.children[2].textContent]);
+  assert.deepEqual(rows, [['Gift sent', '-4', 'Balance 8'], ['Salvaged duplicates', '+5', 'Balance 12'], ['Balance when history began', '', 'Balance 7']]);
+  const entries = section.children.filter(node => node.className === 'viewer-scrap-entry');
+  assert.equal(entries[0].children[0].children[1].textContent, '<img src=x onerror=alert(1)>', 'Details must stay text, not markup');
+  assert.equal(entries[2].children[0].children[1].textContent, 'Date unavailable');
+  section.open = true;
+  section.listeners.toggle();
+  detail.replaceChildren();
+  context.viewer.scrapHistory = [];
+  vm.runInContext('renderViewerScrapHistory(viewer, detail)', context);
+  assert.equal(detail.children[0].open, true, 'A live refresh keeps the section open');
+  assert.match(detail.children[0].children.at(-1).textContent, /No Points changes recorded yet/);
+});

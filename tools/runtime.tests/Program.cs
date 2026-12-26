@@ -113,6 +113,7 @@ try
     ReviewRegressionTests.Run();
     AchievementTests.Run();
     AchievementIntegrationTests.Run();
+    ScrapLedgerTests.Run();
 
     Console.WriteLine("Smoke tests passed: first run is safe, the pull + redemption + command engines behave, collection packs round-trip, profiles survive missing metadata, and the Appwrite + Twitch config loaders behave.");
     return 0;

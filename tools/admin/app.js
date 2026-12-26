@@ -125,6 +125,7 @@ let achievementsDirty = false;
 let achievementsSaving = false;
 let achievementSavedIds = new Set();
 let viewerAchievementsOpen = false;
+let viewerScrapHistoryOpen = false;
 let selectedViewerId = "";
 let lastSimulation = null;
 let baselineModel = null;
@@ -2820,6 +2821,43 @@ function renderViewerInspector() {
   renderViewerDetail(selected);
 }
 
+// Reasons written by newer features still read sensibly before they get a label here.
+function scrapReasonLabel(reason) {
+  const labels = {
+    opening: "Balance when history began",
+    untracked: "Changed outside this history",
+    salvage: "Salvaged duplicates",
+    achievement: "Achievement reward"
+  };
+  if (Object.hasOwn(labels, reason)) return labels[reason];
+  const text = String(reason || "").replace(/[-_]+/g, " ").trim();
+  return text ? text[0].toUpperCase() + text.slice(1) : "Reason unavailable";
+}
+
+function renderViewerScrapHistory(viewer, detail) {
+  const entries = viewer.scrapHistory || [];
+  const section = element("details", "viewer-scrap-history");
+  section.append(element("summary", "", `${systemProfile.currencyName} history · ${entries.length} recent`));
+  section.open = viewerScrapHistoryOpen;
+  section.addEventListener("toggle", () => { viewerScrapHistoryOpen = section.open; });
+  section.append(element("p", "profile-help", "Newest first. Only each viewer's 50 most recent entries are kept."));
+  for (const entry of entries) {
+    const amount = Number(entry.amount || 0);
+    const row = element("div", "viewer-scrap-entry");
+    const what = element("div");
+    what.append(element("strong", "", scrapReasonLabel(entry.reason)));
+    if (entry.detail) what.append(element("span", "", entry.detail));
+    what.append(element("small", "", formatRoleDate(entry.atUtc)));
+    const change = entry.reason === "opening" ? "" : `${amount > 0 ? "+" : ""}${amount.toLocaleString()}`;
+    row.append(what,
+      element("strong", "viewer-scrap-amount", change),
+      element("span", "viewer-scrap-balance", `Balance ${Number(entry.balance || 0).toLocaleString()}`));
+    section.append(row);
+  }
+  if (!entries.length) section.append(element("p", "profile-help", `No ${systemProfile.currencyName} changes recorded yet.`));
+  detail.append(section);
+}
+
 function renderViewerDetail(viewer) {
   const detail = document.getElementById("viewerDetail");
   detail.replaceChildren();
@@ -2852,6 +2890,7 @@ function renderViewerDetail(viewer) {
     metricGrid.append(metric);
   }
   detail.append(metricGrid);
+  renderViewerScrapHistory(viewer, detail);
   renderViewerAchievements(viewer, detail);
 
   const collectionList = element("div", "viewer-collections");

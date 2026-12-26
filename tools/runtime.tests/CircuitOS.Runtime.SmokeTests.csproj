@@ -16,6 +16,7 @@
     <Compile Include="Program.cs" />
     <Compile Include="ReviewRegressionTests.cs" />
     <Compile Include="AchievementTests.cs" />
+    <Compile Include="ScrapLedgerTests.cs" />
     <Compile Include="AchievementIntegrationTests.cs" />
     <Compile Include="..\runtime\RuntimeOptions.cs" Link="RuntimeOptions.cs" />
     <Compile Include="..\runtime\JsonUtil.cs" Link="JsonUtil.cs" />
@@ -25,6 +26,7 @@
     <Compile Include="..\runtime\PullEngine.cs" Link="PullEngine.cs" />
     <Compile Include="..\runtime\RedemptionEngine.cs" Link="RedemptionEngine.cs" />
     <Compile Include="..\runtime\AchievementEngine.cs" Link="AchievementEngine.cs" />
+    <Compile Include="..\runtime\ScrapLedger.cs" Link="ScrapLedger.cs" />
     <Compile Include="..\runtime\CircuitService.Achievements.cs" Link="CircuitService.Achievements.cs" />
     <Compile Include="..\runtime\CommandEngine.cs" Link="CommandEngine.cs" />
     <Compile Include="..\runtime\AppwriteOptions.cs" Link="AppwriteOptions.cs" />
