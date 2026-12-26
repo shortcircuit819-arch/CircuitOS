@@ -1,6 +1,6 @@
 # 1.2 Economy Assistant scope
 
-Approved by the owner on 2026-09-04, including Scrap value balancing. Replaces the detailed analytics dashboard proposal. The 1.1 candidate remains parked.
+Approved by the owner on 2026-09-04, including Scrap value balancing. Replaces the detailed analytics dashboard proposal.
 
 Help streamers choose collecting pace and duplicate payouts through explained suggestions and optional automatic adjustments. Retain manual Economy and Rate Lab controls.
 

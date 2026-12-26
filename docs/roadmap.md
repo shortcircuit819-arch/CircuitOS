@@ -42,7 +42,7 @@ milestones, existing-viewer backfill, chat commands and overlay celebrations.
 
 ### 1.2 — Economy Assistant
 
-Implemented on a separate, unpublished development branch. Helps streamers choose collecting
+Implemented in the 1.2.0 source; not yet published as a release. Helps streamers choose collecting
 pace and Scrap salvage payouts through explained suggestions and optional bounded automatic
 adjustments. Includes catalog autosave/undo and clearer setup guidance. Existing inventories,
 badges and balances are preserved. A detailed activity dashboard is not the goal.

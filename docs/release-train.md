@@ -1,20 +1,13 @@
-# Staggered 1.1 and 1.2 releases
+# 1.1 and 1.2 releases
 
-The owner authorized 1.1 publication on September 20, 2026. Version 1.1.0 is public; 1.2 remains unpublished.
+Version 1.1.0 (achievements) was published on September 20, 2026. Version 1.2.0
+(Economy Assistant) is not published. Merging its source does not publish it: a release
+needs separate approval and the checklist in [versioning](versioning.md).
 
-| Line | Branch | Purpose |
-| --- | --- | --- |
-| 1.1 | `release/1.1` | Released achievements line; maintenance fixes only |
-| 1.2 | `feature/1.2-analytics` | Economy Assistant development, based on the 1.1 candidate |
-
-Use separate checkouts, data directories, and ports for each line. The original checkout
-stays on 1.1. The analytics worktree is `.worktrees/analytics-1.2`.
-Never run the two builds against the same viewer data. Keep built release artifacts outside
-the rolling build output folder so packaging a later version cannot overwrite a candidate.
-
-Fixes found during 1.1 testing land on `release/1.1` and are carried forward to the analytics
-branch. Economy Assistant features do not go back into the 1.1 release branch.
-
-Version 1.1 is published. Stabilize and separately
-approve 1.2. There is no scheduled or automatic publication. Version 1.2 must support data
-upgraded by 1.1; do not use a newer build's test data to assess older-version compatibility.
+- `release/1.1` takes maintenance fixes only. Carry them forward to 1.2; do not backport
+  Economy Assistant features.
+- Use separate checkouts, data directories, and ports when running both versions. Never run
+  two builds against the same viewer data.
+- Version 1.2 must support data upgraded from 1.1. Do not open 1.2 data in an older build.
+- Keep built release artifacts outside the rolling build output folder so packaging a later
+  version cannot overwrite them.

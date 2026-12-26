@@ -78,7 +78,8 @@ Use **Undo** to restore a recent acknowledged catalog change from this app sessi
 Up to ten changes are kept per profile. Undo restores catalog and boost settings only;
 viewer items, badges and earned currency are unaffected. Reloading catalog data or applying
 an assistant adjustment clears incompatible undo history. Existing backups provide recovery
-beyond the current session. Discard unsaved catalog edits separately when an incomplete edit
+beyond the current session. Each autosave adds one, and by default only the 30 most recent
+catalog backups are kept, so a long editing session can replace older ones. Discard unsaved catalog edits separately when an incomplete edit
 needs to be abandoned.
 
 Failed saves retain your edits and offer Retry. If another editor or automatic balancing

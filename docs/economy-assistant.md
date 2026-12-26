@@ -1,7 +1,7 @@
 # Economy Assistant
 
 Available in the **1.2.0 development build**. Open **Economy** in the selected game profile.
-The 1.1.0 achievements candidate is kept separately for testing; this feature is not published yet.
+The latest published release is 1.1.0; this feature is not published yet.
 
 ## Choose the game you want
 
