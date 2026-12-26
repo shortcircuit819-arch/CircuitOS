@@ -22,6 +22,8 @@
     <Compile Include="..\runtime\AchievementEngine.cs" Link="AchievementEngine.cs" />
     <Compile Include="..\runtime\CircuitService.Achievements.cs" Link="CircuitService.Achievements.cs" />
     <Compile Include="..\runtime\CommandEngine.cs" Link="CommandEngine.cs" />
+    <Compile Include="..\runtime\GiftEngine.cs" Link="GiftEngine.cs" />
+    <Compile Include="..\runtime\CircuitService.Gifting.cs" Link="CircuitService.Gifting.cs" />
     <Compile Include="..\runtime\AppwriteOptions.cs" Link="AppwriteOptions.cs" />
     <Compile Include="..\runtime\TwitchOptions.cs" Link="TwitchOptions.cs" />
     <Compile Include="..\runtime\TwitchAuth.cs" Link="TwitchAuth.cs" />

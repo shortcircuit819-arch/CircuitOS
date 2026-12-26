@@ -59,7 +59,7 @@ Local storage is the default. Optional cloud storage requires your own Appwrite 
 
 - [Report a bug](https://github.com/shortcircuit819-arch/CircuitOS/issues/new?template=bug_report.yml) or [suggest a feature](https://github.com/shortcircuit819-arch/CircuitOS/issues/new?template=feature_request.yml).
 - [Installation and updates](docs/installation-and-updates.md) · [OBS setup](docs/obs-lower-quarter.md) · [Configuration editor](docs/configuration-editor.md)
-- [Collection imports](docs/collection-importer.md) · [Collection packs](docs/collection-packs.md) · [Salvage](docs/salvage.md) · [Achievements](docs/achievements.md)
+- [Collection imports](docs/collection-importer.md) · [Collection packs](docs/collection-packs.md) · [Salvage](docs/salvage.md) · [Gifting](docs/gifting.md) · [Achievements](docs/achievements.md)
 - [Latest patch notes](docs/patch-notes/v1.1.0.md) · [Release history](docs/release-history.md)
 
 Include your app version, install type, reproduction steps, and a redacted diagnostics report if useful. Do not post tokens, cloud credentials, or private viewer data.

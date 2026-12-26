@@ -16,7 +16,7 @@ internal sealed partial class CircuitService
     ];
 
     private static readonly string[] CommandFields =
-        ["inventory", "missing", "duplicates", "leaderboard", "balance", "collection", "salvage", "badges"];
+        ["inventory", "missing", "duplicates", "leaderboard", "balance", "collection", "salvage", "badges", "gift"];
 
     private static readonly string[] ColorFields =
         ["background", "panel", "panelAlt", "line", "accent", "text", "muted"];
@@ -60,7 +60,15 @@ internal sealed partial class CircuitService
         ["salvageUsage"] = ["viewer", "salvageCommand", "collectionSingular"],
         ["nothingToSalvage"] = ["viewer", "selection"],
         ["salvageSuccess"] = ["viewer", "count", "itemWord", "earned", "currency", "balance"],
-        ["variantPull"] = ["variantLabels", "viewer", "item", "collection"]
+        ["variantPull"] = ["variantLabels", "viewer", "item", "collection"],
+        ["giftUsage"] = ["viewer", "giftCommand", "itemSingular", "currency"],
+        ["giftItemSuccess"] = ["viewer", "recipient", "item"],
+        ["giftCurrencySuccess"] = ["viewer", "recipient", "amount", "currency", "balance"],
+        ["giftSelf"] = ["viewer"],
+        ["giftUnknownViewer"] = ["viewer", "itemPlural"],
+        ["giftItemNotOwned"] = ["viewer", "item"],
+        ["giftInvalidAmount"] = ["viewer", "currency"],
+        ["giftInsufficientFunds"] = ["viewer", "currency", "balance"]
     };
 
     // The portable data store (local file or Appwrite). _localStore is non-null only
@@ -110,7 +118,8 @@ internal sealed partial class CircuitService
         {
             ["inventory"] = "components", ["missing"] = "missing", ["duplicates"] = "dupes",
             ["leaderboard"] = "leaderboard", ["balance"] = "scrap",
-            ["collection"] = "collection", ["salvage"] = "salvage", ["badges"] = "badges"
+            ["collection"] = "collection", ["salvage"] = "salvage", ["badges"] = "badges",
+            ["gift"] = "gift"
         },
         ["messages"] = new JsonObject
         {
@@ -126,12 +135,21 @@ internal sealed partial class CircuitService
             ["salvageUsage"] = "@{viewer} usage: !{salvageCommand} <{collectionSingular}> or !{salvageCommand} all",
             ["nothingToSalvage"] = "@{viewer} you have no extra copies to salvage in {selection}.",
             ["salvageSuccess"] = "@{viewer} salvaged {count} extra {itemWord} for {earned} {currency}. Balance: {balance}.",
-            ["variantPull"] = ""
+            ["variantPull"] = "",
+            ["giftUsage"] = "@{viewer} usage: !{giftCommand} @name <{itemSingular}> or !{giftCommand} @name <amount> {currency}",
+            ["giftItemSuccess"] = "🎁 @{viewer} gave {item} to @{recipient}!",
+            ["giftCurrencySuccess"] = "🎁 @{viewer} gave {amount} {currency} to @{recipient}! Balance: {balance}.",
+            ["giftSelf"] = "@{viewer} you can't send a gift to yourself.",
+            ["giftUnknownViewer"] = "@{viewer} that viewer has no saved {itemPlural} yet, so they can't receive gifts.",
+            ["giftItemNotOwned"] = "@{viewer} you don't own {item}.",
+            ["giftInvalidAmount"] = "@{viewer} gift a whole number of {currency}, 1 or more.",
+            ["giftInsufficientFunds"] = "@{viewer} you don't have enough {currency}. Balance: {balance}."
         },
         ["achievements"] = AchievementEngine.DefaultSettings(),
         ["redeemCooldownSeconds"] = 120,
         ["redeemDupProtectionTurns"] = 0,
         ["redemptionCost"] = 100,
+        ["giftingEnabled"] = true,
         // Curated theme selection. `colors` is the effective palette this resolves to (Midnight + red),
         // kept in sync by NormalizeProfile so overlay + engine can keep reading `colors` directly.
         ["theme"] = DefaultThemeId,
@@ -163,6 +181,7 @@ internal sealed partial class CircuitService
         if (dupProtection >= 0 && dupProtection <= 20) normalized["redeemDupProtectionTurns"] = dupProtection;
         var redemptionCost = JsonUtil.Long(incoming, "redemptionCost");
         if (redemptionCost >= 1 && redemptionCost <= 1_000_000) normalized["redemptionCost"] = redemptionCost;
+        normalized["giftingEnabled"] = GiftingEnabled(incoming);
 
         // Curated theming: `theme` (a base-theme id) + `accent` (one color) are the streamer's selection.
         // Start clean — the theme is only re-added when a known base is chosen; otherwise the profile is
@@ -380,6 +399,12 @@ internal sealed partial class CircuitService
                 }
                 result = [salvageMessage];
             }
+            else if (targetCommand == "gift")
+            {
+                var gift = GiveGift(profileId, catalog, viewerId, viewerName, JsonUtil.String(request, "arg"));
+                if (gift is null) return Error([$"Gifting is turned off in profile '{profileId}'."]);
+                result = gift;
+            }
             else
             {
                 result = targetCommand switch
@@ -465,11 +490,7 @@ internal sealed partial class CircuitService
             if (cooldownSeconds > 0 && !string.IsNullOrWhiteSpace(viewerId)) _lastRedeem[cooldownKey] = now;
             var announcements = BuildRedeemAnnouncements(messages, redemption, viewerName);
             if (JsonUtil.Bool(achievementSettings, "announce") && achievementAwards.Count > 0)
-            {
-                var awardedNames = achievementAwards.OfType<JsonObject>().Take(3).Select(a => JsonUtil.String(a, "name"));
-                var extra = achievementAwards.Count > 3 ? $" (+{achievementAwards.Count - 3} more)" : "";
-                announcements.Add($"🏅 @{viewerName} earned: {string.Join(" | ", awardedNames)}{extra}");
-            }
+                announcements.Add(AchievementEngine.Announcement(viewerName, achievementAwards));
             return Ok(new JsonObject
             {
                 ["ok"] = true,

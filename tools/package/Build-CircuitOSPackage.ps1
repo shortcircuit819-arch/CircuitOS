@@ -142,6 +142,7 @@ $guideFiles = @(
     "event-collections.md",
     "collection-packs.md",
     "featured-stream-boosts.md",
+    "gifting.md",
     "leaderboard.md",
     "maintainer-quick-fixes.md",
     "rare-pull-messages.md",

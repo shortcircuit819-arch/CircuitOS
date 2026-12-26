@@ -103,6 +103,13 @@ internal static class AchievementEngine
         return earned;
     }
 
+    public static string Announcement(string viewerName, JsonArray awards)
+    {
+        var names = awards.OfType<JsonObject>().Take(3).Select(award => JsonUtil.String(award, "name"));
+        var extra = awards.Count > 3 ? $" (+{awards.Count - 3} more)" : "";
+        return $"🏅 @{viewerName} earned: {string.Join(" | ", names)}{extra}";
+    }
+
     public static JsonArray GetProgress(JsonObject catalog, JsonObject viewer, JsonObject settings)
     {
         var rows = new JsonArray();

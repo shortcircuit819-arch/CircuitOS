@@ -113,6 +113,7 @@ try
     ReviewRegressionTests.Run();
     AchievementTests.Run();
     AchievementIntegrationTests.Run();
+    GiftTests.Run();
 
     Console.WriteLine("Smoke tests passed: first run is safe, the pull + redemption + command engines behave, collection packs round-trip, profiles survive missing metadata, and the Appwrite + Twitch config loaders behave.");
     return 0;
@@ -671,6 +672,7 @@ static void TestRuntimeDispatch(CircuitService service, IDataStore store, string
     commands["collection"] = "collection2";
     commands["salvage"] = "salvage2";
     commands["badges"] = "badges2";
+    commands["gift"] = "gift2";
     secondProfile["gameName"] = "Second Game";
     secondProfile["redemptionName"] = "Second Game Reward";
 

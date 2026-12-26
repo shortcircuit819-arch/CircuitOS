@@ -119,7 +119,7 @@ internal sealed partial class CircuitService
         DataKeys.Catalog => ValidateConfiguration(content, target.TryRead(DataKeys.Boost) ?? DefaultBoost()),
         DataKeys.Boost => ValidateConfiguration(target.ReadRequired(DataKeys.Catalog), content),
         DataKeys.Roles => ValidateRoleState(content),
-        DataKeys.Profile => ValidateProfile(content),
+        DataKeys.Profile => ValidateProfile(WithLaterFields(content)),
         DataKeys.Inventory => ValidateInventory(content),
         _ => ["Unknown backup target."]
     };
