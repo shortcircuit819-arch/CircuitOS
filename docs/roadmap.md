@@ -47,9 +47,7 @@ pace and Scrap salvage payouts through explained suggestions and optional bounde
 adjustments. Includes catalog autosave/undo and clearer setup guidance. Existing inventories,
 badges and balances are preserved. A detailed activity dashboard is not the goal.
 
-### 1.2.1 — Easier setup and live checks
-
-Published in 1.2.1 on December 26, 2026. Setup ends with a test reveal on stream, Home says whether the
+The 1.2.1 update, published the same day, makes setup easier and adds live checks. Setup ends with a test reveal on stream, Home says whether the
 game is ready to go live, and the menu is down to five items.
 
 ### 1.3 — Trading  *(critical path)*
