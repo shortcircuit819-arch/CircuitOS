@@ -300,7 +300,9 @@ test('achievement save cannot mark a refreshed editor clean', async () => {
 test('overlay achievement stack bounds visible awards and clears on the next ordinary pull', () => {
   const overlaySource = fs.readFileSync(path.join(__dirname, '../../overlays/lower-quarter/overlay.js'), 'utf8');
   const panel = new Element();
-  const context = vm.createContext({ ...catalogContext(), achievementStack: panel, document: { createElement: () => new Element() } });
+  const trackerClasses = {};
+  const tracker = { classList: { toggle(name, on) { trackerClasses[name] = on; } } };
+  const context = vm.createContext({ ...catalogContext(), tracker, achievementStack: panel, document: { createElement: () => new Element() } });
   const first = overlaySource.indexOf('function renderAchievementStack(');
   assert(first >= 0, 'Overlay needs an achievement stack');
   vm.runInContext(overlaySource.slice(first, overlaySource.indexOf('function renderState(', first)), context);
@@ -309,9 +311,11 @@ test('overlay achievement stack bounds visible awards and clears on the next ord
   assert.equal(panel.children.length, 4, 'Three visible awards plus an overflow count');
   assert.equal(panel.children[0].children[0].textContent, '<img src=x onerror=alert(1)>');
   assert.match(panel.children[3].textContent, /17/);
+  assert.equal(trackerClasses['with-achievements'], true, 'Badges use the compact card that fits a 300px source');
   vm.runInContext('renderAchievementStack([])', context);
   assert.equal(panel.children.length, 0);
   assert.equal(panel.hidden, true);
+  assert.equal(trackerClasses['with-achievements'], false);
 });
 
 test('saving achievements refreshes viewer awards and rewards without clearing other editors', async () => {

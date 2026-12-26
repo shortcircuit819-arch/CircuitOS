@@ -262,6 +262,7 @@ function renderAchievementStack(awards) {
   achievementStack.replaceChildren();
   const valid = Array.isArray(awards) ? awards.filter(award => award && typeof award.name === "string" && award.name.trim()) : [];
   achievementStack.hidden = valid.length === 0;
+  tracker.classList.toggle("with-achievements", valid.length > 0);
   for (const award of valid.slice(0, 3)) {
     const card = document.createElement("div");
     card.className = "achievement-celebration";
@@ -281,7 +282,7 @@ function renderAchievementStack(awards) {
   if (valid.length > 3) {
     const more = document.createElement("small");
     more.className = "achievement-more";
-    more.textContent = `+${valid.length - 3} more achievements unlocked`;
+    more.textContent = `+${valid.length - 3} more`;
     achievementStack.append(more);
   }
 }
