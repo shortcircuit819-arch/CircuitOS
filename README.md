@@ -8,7 +8,7 @@ Viewers redeem a reward, discover an item in chat and on your stream, and build 
 
 **[Download for Windows](https://github.com/shortcircuit819-arch/CircuitOS/releases/latest)** · **[itch.io](https://shortcircuit819.itch.io/circuitos)** · **[Setup guide](docs/installation-and-updates.md)**
 
-Current application version: **1.3.0** · Windows x64 · Free under the [MIT License](LICENSE)
+Current application version: **1.2.1** · Windows x64 · Free under the [MIT License](LICENSE)
 
 ## How it works
 
@@ -60,13 +60,13 @@ Local storage is the default. Optional cloud storage requires your own Appwrite 
 - [Report a bug](https://github.com/shortcircuit819-arch/CircuitOS/issues/new?template=bug_report.yml) or [suggest a feature](https://github.com/shortcircuit819-arch/CircuitOS/issues/new?template=feature_request.yml).
 - [Installation and updates](docs/installation-and-updates.md) · [OBS setup](docs/obs-lower-quarter.md) · [Configuration editor](docs/configuration-editor.md)
 - [Collection imports](docs/collection-importer.md) · [Collection packs](docs/collection-packs.md) · [Salvage](docs/salvage.md) · [Gifting](docs/gifting.md) · [Achievements](docs/achievements.md)
-- [Latest patch notes](docs/patch-notes/v1.3.0.md) · [Release history](docs/release-history.md)
+- [Latest patch notes](docs/patch-notes/v1.2.1.md) · [Release history](docs/release-history.md)
 
 Include your app version, install type, reproduction steps, and a redacted diagnostics report if useful. Do not post tokens, cloud credentials, or private viewer data.
 
 ## What's next
 
-Version 1.1.0 adds achievements and badges, including awards for existing viewers. Version 1.2.0 adds the [Economy Assistant](docs/economy-assistant.md), [gifting](docs/gifting.md) and a [Scrap history](docs/salvage.md) for each viewer. Version 1.3.0 adds a guided setup, a simpler Home and menu, and live checks for Twitch and OBS. Trading and purchase safeguards build toward the proposed 2.0 Shop and Currency Workshop. See the [roadmap](docs/roadmap.md) for the planned sequence; future features have no promised release dates.
+Version 1.1.0 adds achievements and badges, including awards for existing viewers. Version 1.2.0 adds the [Economy Assistant](docs/economy-assistant.md), [gifting](docs/gifting.md) and a [Scrap history](docs/salvage.md) for each viewer. Version 1.2.1 adds a guided setup, a simpler Home and menu, and live checks for Twitch and OBS. Trading and purchase safeguards build toward the proposed 2.0 Shop and Currency Workshop. See the [roadmap](docs/roadmap.md) for the planned sequence; future features have no promised release dates.
 
 CircuitOS remains local-first, with optional bring-your-own Appwrite storage. Hosted cloud, online viewer profiles, and an online module marketplace are parked. A Twitch extension remains a stretch goal.
 

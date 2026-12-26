@@ -30,10 +30,10 @@ The missing piece is the **spend side** — that's what this roadmap builds towa
 
 ## The path (all local)
 
-**Release order: 1.1 achievements, then 1.2 Economy Assistant, then 1.3 easier setup, then trading → shops readiness → 2.0.**
+**Release order: 1.1 achievements, then 1.2 Economy Assistant and easier setup, then 1.3 → 1.4 → 2.0.**
 The original planning labels were reversed; these headings now match application versions.
 
-**Critical path to the store: `trading → shops readiness → 2.0`.**
+**Critical path to the store: `1.3 → 1.4 → 2.0`.**
 
 ### 1.1 — Achievements & badges
 
@@ -47,12 +47,12 @@ pace and Scrap salvage payouts through explained suggestions and optional bounde
 adjustments. Includes catalog autosave/undo and clearer setup guidance. Existing inventories,
 badges and balances are preserved. A detailed activity dashboard is not the goal.
 
-### 1.3 — Easier setup and live checks
+### 1.2.1 — Easier setup and live checks
 
-Published in 1.3.0 on December 26, 2026. Setup ends with a test reveal on stream, Home says whether the
+Published in 1.2.1 on December 26, 2026. Setup ends with a test reveal on stream, Home says whether the
 game is ready to go live, and the menu is down to five items.
 
-### Next — Trading  *(critical path)*
+### 1.3 — Trading  *(critical path)*
 
 Gifting shipped in 1.2.0.
 
@@ -62,7 +62,7 @@ store needs, because the shop lets you buy a perk **for a viewer**, not just you
 a transaction that must commit both viewers' changes together; locking each write separately
 is not enough to guarantee an atomic transfer.
 
-### Then — Shops readiness  *(critical path)*
+### 1.4 — Shops readiness  *(critical path)*
 The wallet graduates from a bare inventory field into a real **economy ledger**: configurable
 currencies and earning rules, a **transaction / audit history** (who bought what, when), and abuse
 safeguards (rate limits, negative-balance and price validation). This is the plumbing the store
