@@ -22,6 +22,7 @@ internal sealed class TwitchEventSub
     private readonly Action<string> _log;
     private readonly Func<Uri, CancellationToken, Task<WebSocket>> _connect;
     private readonly TimeSpan _retryDelay;
+    private readonly TwitchStatus? _status;
 
     // Twitch may replay a notification; the spec requires dedup by metadata.message_id. We keep the
     // recently-seen ids (with arrival time) and drop repeats so a replay can't double-process a pull.
@@ -33,7 +34,7 @@ internal sealed class TwitchEventSub
     private const int KeepaliveGraceSeconds = 5;
 
     public TwitchEventSub(TwitchSession session, TwitchHelix helix, Action<RedemptionEvent> onRedemption, Action<ChatMessage>? onChat, Action<string> log,
-        Func<Uri, CancellationToken, Task<WebSocket>>? connect = null, TimeSpan? retryDelay = null)
+        Func<Uri, CancellationToken, Task<WebSocket>>? connect = null, TimeSpan? retryDelay = null, TwitchStatus? status = null)
     {
         _session = session;
         _helix = helix;
@@ -42,6 +43,7 @@ internal sealed class TwitchEventSub
         _log = log;
         _connect = connect ?? ConnectSocketAsync;
         _retryDelay = retryDelay ?? TimeSpan.FromSeconds(3);
+        _status = status;
     }
 
     private static async Task<WebSocket> ConnectSocketAsync(Uri uri, CancellationToken cancel)
@@ -59,6 +61,7 @@ internal sealed class TwitchEventSub
             try
             {
                 url = await ConnectAndListenAsync(url, cancel) ?? DefaultUrl;
+                if (!cancel.IsCancellationRequested) _status?.Report(TwitchState.Connecting);
             }
             catch (OperationCanceledException) when (cancel.IsCancellationRequested)
             {
@@ -66,8 +69,11 @@ internal sealed class TwitchEventSub
             }
             catch (Exception ex)
             {
-                _log($"EventSub connection dropped: {ex.Message}. Reconnecting in 3s…");
-                try { await Task.Delay(_retryDelay, cancel); } catch (OperationCanceledException) { break; }
+                // An ended sign-in can't fix itself, so ask Twitch less often until a new login restarts this.
+                var delay = TwitchStatus.IsSignIn(ex) ? _retryDelay * 10 : _retryDelay;
+                _status?.ReportProblem(ex);
+                _log($"EventSub connection dropped: {ex.Message}. Reconnecting in {delay.TotalSeconds:0}s…");
+                try { await Task.Delay(delay, cancel); } catch (OperationCanceledException) { break; }
                 url = DefaultUrl;
             }
         }
@@ -214,6 +220,8 @@ internal sealed class TwitchEventSub
                 return (payload?["session"] as JsonObject)?["reconnect_url"]?.ToString();
             case "revocation":
                 _log("EventSub subscription was revoked by Twitch (token/scope change?). Re-login may be needed.");
+                if ((payload?["subscription"] as JsonObject)?["type"]?.ToString() == "channel.chat.message") _status?.ReportChat(false);
+                else _status?.Report(TwitchState.SignInNeeded, "Twitch stopped sending redemptions to CircuitOS.");
                 break;
             case "notification":
                 HandleNotification(metadata?["subscription_type"]?.ToString(), payload);
@@ -248,10 +256,13 @@ internal sealed class TwitchEventSub
                 new JsonObject { ["broadcaster_user_id"] = _session.UserId },
                 sessionId);
             _log($"Connected — listening for channel-point redemptions on @{_session.Login}.");
+            _status?.Report(TwitchState.Listening);
         }
         catch (Exception ex)
         {
             _log($"Failed to create the redemption subscription: {ex.Message}");
+            // 403 here means the login lacks the channel-point permission, which only a new login grants.
+            if (ex is TwitchApiException { Status: 403 }) throw new TwitchApiException(401, ex.Message);
             throw; // mandatory: reconnect/retry instead of remaining alive with chat only
         }
 
@@ -264,6 +275,7 @@ internal sealed class TwitchEventSub
                     new JsonObject { ["broadcaster_user_id"] = _session.UserId, ["user_id"] = _session.UserId },
                     sessionId);
                 _log("Listening for chat commands too.");
+                _status?.ReportChat(true);
             }
             catch (Exception ex)
             {

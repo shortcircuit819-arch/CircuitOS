@@ -337,6 +337,7 @@ Item Three</textarea></label>
         <span class="connection-dot"></span>
         <div>
           <small id="runtimeVersion">Version...</small>
+          <button type="button" id="updateReadyButton" class="update-ready" hidden>Update ready</button>
           <button type="button" id="sessionMode" class="session-mode" title="Account, data location, and Twitch login">Connecting...</button>
         </div>
         <div id="sessionPanel" class="session-panel" hidden></div>
@@ -515,13 +516,24 @@ Item Three</textarea></label>
 
       <section id="overviewView" class="view active">
         <div class="catalog-save-strip"><span data-catalog-save-status role="status">Catalog saved automatically</span><button data-catalog-retry class="button secondary small" type="button" hidden>Retry catalog save</button><button data-catalog-discard class="button secondary small" type="button" hidden>Discard catalog draft</button><button data-catalog-undo class="button secondary small" type="button" disabled>Undo last catalog change (this session)</button></div>
+        <section class="panel stream-check" aria-labelledby="streamCheckTitle">
+          <div id="streamCheckHeadline" class="stream-check-headline" data-tone="wait">
+            <div role="status"><h2 id="streamCheckTitle">Checking your stream…</h2><p></p></div>
+            <button id="testRevealButton" type="button" class="button primary">Send test reveal</button>
+          </div>
+          <ul id="streamCheckCards" class="stream-check-cards"></ul>
+          <div class="stream-check-footer">
+            <span id="testRevealStatus" role="status">A test reveal spends no points and adds nothing to a viewer's collection.</span>
+            <button id="copyHelpReportButton" type="button" class="button secondary small">Copy help report</button>
+          </div>
+        </section>
         <details id="streamSetupGuide" class="panel stream-setup-panel">
           <summary><span class="panel-kicker">STREAM SETUP</span><span id="streamSetupTitle">Get ready to stream</span></summary>
-          <p class="panel-note">Work through these steps for each game. This guide does not automatically verify your OBS scene or Twitch redemptions.</p>
+          <p class="panel-note">Work through these steps for each game. The checks above show what is working right now.</p>
           <ol class="stream-setup-list">
             <li><div><strong>Connect Twitch</strong><p>Sign in with your broadcaster account. Refresh your login if Twitch Settings asks you to.</p></div><button type="button" class="button secondary small" data-jump-view="twitch">Connect Twitch</button></li>
             <li><div><strong>Configure your channel-point reward</strong><p>Save your game and enable rewards for its profile in Profiles. In Twitch, sync or attach a reward for that profile. Check the reward name and point cost.</p></div><div class="stream-setup-actions"><button type="button" class="button secondary small" data-jump-view="profiles">Open Profiles</button><button type="button" class="button secondary small" data-jump-view="twitch">Set up reward</button></div></li>
-            <li><div><strong>Add the overlay to OBS</strong><p>Open the Overlay Editor and follow Browser Source instructions using this profile's file path. Try the preview states to check the design; these samples do not test Twitch or OBS.</p></div><button type="button" class="button secondary small" data-jump-view="overlay">Open Overlay Editor</button></li>
+            <li><div><strong>Add the overlay to OBS</strong><p>Open the Overlay Editor and follow Browser Source instructions using this profile's file path. Then choose <strong>Send test reveal</strong> above to see one in your scene.</p></div><button type="button" class="button secondary small" data-jump-view="overlay">Open Overlay Editor</button></li>
             <li><div><strong>Verify a real reveal</strong><p>With CircuitOS running, ask a viewer to redeem the reward. Confirm the chat announcement, the reveal in your OBS scene, and the item in Viewer Inventory. A real redemption spends channel points and adds an item.</p></div><button type="button" class="button secondary small" data-jump-view="viewers">Check inventory</button></li>
           </ol>
         </details>
@@ -1135,5 +1147,6 @@ Item Three</textarea></label>
   </template>
 
   <script src="app.js"></script>
+  <script src="stream-check.js"></script>
 </body>
 </html>

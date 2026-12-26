@@ -816,7 +816,7 @@ internal sealed partial class CircuitService
                 ["tierLabel"] = redemption.Pull.TierLabel ?? "",
                 ["achievements"] = achievements?.DeepClone() ?? new JsonArray()
             };
-            _overlayStore.WriteOverlayState(profileId, state);
+            PublishReveal(profileId, state);
         }
         catch
         {

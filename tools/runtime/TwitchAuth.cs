@@ -275,7 +275,7 @@ internal static class TwitchAuth
         string fileName = TwitchTokens.FileName, HttpClient? http = null)
     {
         if (string.IsNullOrWhiteSpace(current.RefreshToken))
-            throw new InvalidOperationException("No Twitch refresh token on file — please log in again.");
+            throw new TwitchApiException(401, "No Twitch refresh token on file — please log in again.");
         var form = new Dictionary<string, string>
         {
             ["client_id"] = opts.ClientId,
@@ -284,7 +284,12 @@ internal static class TwitchAuth
         };
         // Public-client (device-flow) tokens refresh without a secret; only include it when present.
         if (opts.HasSecret) form["client_secret"] = opts.ClientSecret;
-        var token = PostForm("https://id.twitch.tv/oauth2/token", form, http);
+        var (status, text) = PostFormRaw("https://id.twitch.tv/oauth2/token", form, http);
+        // Twitch answers 400 or 401 when the refresh token is no longer valid: only a new login helps.
+        if (status is 400 or 401) throw new TwitchApiException(401, $"Twitch refused to renew the login ({status}): {text}");
+        if (status is < 200 or >= 300) throw new TwitchApiException(status, $"Twitch token endpoint returned {status}: {text}");
+        var token = JsonNode.Parse(text) as JsonObject
+            ?? throw new InvalidOperationException("Twitch token response was not a JSON object.");
         var accessToken = token["access_token"]?.ToString()
             ?? throw new InvalidOperationException("No access_token in Twitch refresh response.");
         var refreshToken = token["refresh_token"]?.ToString() ?? current.RefreshToken;

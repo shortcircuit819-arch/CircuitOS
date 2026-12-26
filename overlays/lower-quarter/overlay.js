@@ -9,8 +9,11 @@ const tags = document.getElementById("tags");
 const achievementStack = document.getElementById("achievementStack");
 
 const previewMode = new URLSearchParams(window.location.search).get("preview") === "1";
-let lastUpdate = "";
 let hideTimer = null;
+let revealQueue = [];
+let currentReveal = null;
+let knownReveals = null;
+let overlayRuntime = null;
 let overlayConfig = null;
 let activePreviewState = "normal";
 
@@ -238,24 +241,78 @@ function addTag(text) {
 
 function hideTracker() {
   if (!tracker.classList.contains("visible")) return;
+  window.clearTimeout(hideTimer);
   tracker.classList.remove("visible");
   tracker.classList.add("hiding");
   tracker.setAttribute("aria-hidden", "true");
 }
 
-function scheduleHide(visibleUntilUtc) {
+function revealKey(reveal) {
+  return String(reveal.revealId || reveal.updatedAtUtc || "");
+}
+
+// How long a reveal stays up: the configured time normally, shorter while others are waiting.
+function revealDuration(configuredSeconds, waiting) {
+  const full = Math.min(20, Number(configuredSeconds) || 8) * 1000;
+  if (!waiting) return full;
+  return Math.min(full, waiting >= 8 ? 2000 : 3500);
+}
+
+// Picks the reveals this page has not shown yet, oldest first. On page load only the newest one can
+// still be current; everything before it already happened.
+function newReveals(state, known, now) {
+  const list = (Array.isArray(state?.recent) && state.recent.length ? state.recent : [state])
+    .filter(reveal => reveal && reveal.updatedAtUtc);
+  const visibleUntil = reveal => new Date(reveal.visibleUntilUtc).getTime();
+  const fresh = known
+    ? list.filter(reveal => !known.has(revealKey(reveal)) && visibleUntil(reveal) + 60000 > now)
+    : list.slice(-1).filter(reveal => visibleUntil(reveal) > now);
+  return { fresh, known: new Set(list.map(revealKey)) };
+}
+
+function acceptState(state) {
+  const result = newReveals(state, knownReveals, Date.now());
+  knownReveals = result.known;
+  if (overlayConfig?.enabled === false) { revealQueue = []; return; }
+  if (!result.fresh.length) return;
+  revealQueue.push(...result.fresh);
+  if (currentReveal) scheduleHide(); else showNextReveal();
+}
+
+function showNextReveal() {
+  const next = revealQueue.shift();
+  if (!next) { currentReveal = null; return; }
+  currentReveal = { id: revealKey(next), startedAt: Date.now() };
+  renderState(next);
+  reportOverlayOpen();
+}
+
+function scheduleHide() {
   window.clearTimeout(hideTimer);
-  if (previewMode) return;
-
-  const stateRemaining = new Date(visibleUntilUtc).getTime() - Date.now();
-  const configuredRemaining = (overlayConfig?.timing.displaySeconds || 8) * 1000;
-  const remaining = Math.min(stateRemaining, configuredRemaining);
-  if (!Number.isFinite(remaining) || remaining <= 0) {
+  if (previewMode || !currentReveal) return;
+  const elapsed = Date.now() - currentReveal.startedAt;
+  const remaining = revealDuration(overlayConfig?.timing.displaySeconds, revealQueue.length) - elapsed;
+  hideTimer = window.setTimeout(() => {
     hideTracker();
-    return;
-  }
+    hideTimer = window.setTimeout(showNextReveal, (Number(overlayConfig?.timing.exitMilliseconds) || 0) + 50);
+  }, Math.max(0, remaining));
+}
 
-  hideTimer = window.setTimeout(hideTracker, remaining);
+// Tells CircuitOS this page is open, and which reveal it showed last. The page is a local file in OBS,
+// so this is a one-way request: nothing is read back and a failure is ignored.
+async function reportOverlayOpen() {
+  if (previewMode) return;
+  try {
+    if (!overlayRuntime) {
+      const response = await fetch(`overlay-runtime.json?t=${Date.now()}`, { cache: "no-store" });
+      overlayRuntime = response.ok ? await response.json() : null;
+    }
+    if (!overlayRuntime?.port) return;
+    const query = new URLSearchParams({ profile: overlayRuntime.profileId || "", obs: window.obsstudio ? "1" : "0", shown: currentReveal?.id || "" });
+    await fetch(`http://127.0.0.1:${Number(overlayRuntime.port)}/api/overlay/seen?${query}`, { mode: "no-cors", cache: "no-store" });
+  } catch {
+    overlayRuntime = null; // CircuitOS may have restarted on another port; read the file again next time
+  }
 }
 
 function renderAchievementStack(awards) {
@@ -290,14 +347,7 @@ function renderAchievementStack(awards) {
 function renderState(state) {
   if (overlayConfig?.enabled === false) { hideTracker(); return; }
   const updatedAt = String(state.updatedAtUtc || "");
-  if (!updatedAt || (updatedAt === lastUpdate && !previewMode)) return;
-  lastUpdate = updatedAt;
-
-  const visibleUntil = new Date(state.visibleUntilUtc).getTime();
-  if (!previewMode && (!Number.isFinite(visibleUntil) || visibleUntil <= Date.now())) {
-    hideTracker();
-    return;
-  }
+  if (!updatedAt) return;
 
   const owned = Math.max(0, Number(state.ownedCount) || 0);
   const total = Math.max(0, Number(state.totalCount) || 0);
@@ -344,7 +394,7 @@ function renderState(state) {
     progressBar.style.width = `${percent}%`;
   });
 
-  scheduleHide(state.visibleUntilUtc);
+  scheduleHide();
 }
 
 async function refreshState() {
@@ -359,7 +409,7 @@ async function refreshState() {
       renderState(makeDummyState(activePreviewState));
       return;
     }
-    renderState(state);
+    if (previewMode) renderState(state); else acceptState(state);
   } catch {
     if (previewMode) renderState(makeDummyState(activePreviewState));
   }
@@ -368,7 +418,11 @@ async function refreshState() {
 async function initializeOverlay() {
   await loadOverlayConfig();
   await refreshState();
-  if (!previewMode) window.setInterval(refreshState, 500);
+  if (!previewMode) {
+    window.setInterval(refreshState, 500);
+    reportOverlayOpen();
+    window.setInterval(reportOverlayOpen, 3000);
+  }
 }
 
 window.addEventListener("message", event => {

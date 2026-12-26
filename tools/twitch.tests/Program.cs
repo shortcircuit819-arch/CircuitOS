@@ -15,6 +15,8 @@ foreach (var (name, test) in new (string, Func<Task>)[] {
     ("reconnect retains old socket until replacement welcome", ()=>Reconnect(false)),
     ("immediate replacement welcome drains buffered old events", ()=>Reconnect(true)),
     ("old peer closes before replacement welcome", ()=>Reconnect(false,true)),
+    ("status follows the real connection, not the saved login", StatusFollowsConnection),
+    ("ended sign-in asks for a new login", EndedSignIn),
     ("pre-write engine failure refunds managed reward", Refund),
     ("post-commit fulfillment failure never refunds", FulfillmentFailure),
     ("ambiguous inventory write failure never refunds", WriteFailure),
@@ -123,6 +125,38 @@ static async Task NetworkCancellation() {
         await listener.RunAsync(cancel.Token);
         Check(oldAlive,"Old socket disposed before replacement connected");
         Check(delivered==2 && subscriptions==2,"Transferred subscriptions must not be recreated");
+    } finally { Directory.Delete(root,true); }
+}
+static async Task StatusFollowsConnection() {
+    var root=Temp(); using var cancel=new CancellationTokenSource(TimeSpan.FromSeconds(3));
+    try {
+        var status=new TwitchStatus();var seen=new List<string>();var connects=0;
+        using var http=new HttpClient(new FakeHttp(_=>Reply(202,"{}")));
+        var session=new TwitchSession(Options(),Tokens(),root);
+        Task<WebSocket> Connect(Uri uri,CancellationToken token) {
+            if(++connects==1)return Task.FromException<WebSocket>(new HttpRequestException("offline"));
+            seen.Add(status.Read().State.ToString());
+            var socket=new FakeSocket();socket.Push(Welcome("up"));socket.Push(Notification("up"));return Task.FromResult<WebSocket>(socket);
+        }
+        var listener=new TwitchEventSub(session,new TwitchHelix(session,http:http),_=>{seen.Add(status.Read().State.ToString());cancel.Cancel();},_=>{},_=>{},Connect,TimeSpan.Zero,status);
+        await listener.RunAsync(cancel.Token);
+        Check(string.Join(",",seen)=="Retrying,Listening","Unexpected states: "+string.Join(",",seen));
+        Check(status.Read().ChatReady,"Chat subscription succeeded but was not reported");
+    } finally { Directory.Delete(root,true); }
+}
+static async Task EndedSignIn() {
+    var root=Temp(); using var cancel=new CancellationTokenSource(TimeSpan.FromSeconds(3));
+    try {
+        var status=new TwitchStatus();var states=new List<TwitchState>();var connects=0;
+        using var http=new HttpClient(new FakeHttp(_=>Reply(400,"""{"message":"Invalid refresh token"}""")));
+        var tokens=Tokens(true);tokens.Save(root);
+        var session=new TwitchSession(Options(),tokens,root,http:http);
+        Task<WebSocket> Connect(Uri uri,CancellationToken token) {
+            if(++connects>1){states.Add(status.Read().State);cancel.Cancel();}
+            var socket=new FakeSocket();socket.Push(Welcome("s"+connects));return Task.FromResult<WebSocket>(socket);
+        }
+        await new TwitchEventSub(session,new TwitchHelix(session,http:http),_=>{},null,_=>{},Connect,TimeSpan.Zero,status).RunAsync(cancel.Token);
+        Check(states.SequenceEqual([TwitchState.SignInNeeded]),"Expired login was reported as: "+string.Join(",",states));
     } finally { Directory.Delete(root,true); }
 }
 static Task Refund()=>RedemptionCase(false);

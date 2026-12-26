@@ -17,8 +17,9 @@ internal static class TwitchRuntime
 
     // Starts the listener on a background task. Returns null when Twitch isn't configured (no
     // credentials/login), so the app simply runs without it. The task ends when `cancel` fires.
-    public static Task? TryStart(IDataStore store, CircuitService service, string dataRoot, Action<string> log, CancellationToken cancel)
+    public static Task? TryStart(IDataStore store, CircuitService service, string dataRoot, Action<string> log, CancellationToken cancel, TwitchStatus? status = null)
     {
+        status?.Reset(TwitchState.SignedOut);
         // Resolve (not TryLoad): the listener must start in the zero-config case too, where there's no
         // twitch.local.json and the bundled client id is used. TryLoad returned null with no file, which
         // silently disabled the whole native listener (redemptions + chat + overlay) after login.
@@ -32,6 +33,7 @@ internal static class TwitchRuntime
         // post as the bot; absent, everything behaves exactly as before (broadcaster sends).
         var botTokens = TwitchTokens.TryLoad(dataRoot, TwitchTokens.BotFileName);
 
+        status?.Report(TwitchState.Connecting);
         return Task.Run(async () =>
         {
             try
@@ -40,22 +42,39 @@ internal static class TwitchRuntime
                 var botSession = botTokens is null ? null : new TwitchSession(options, botTokens, dataRoot, TwitchTokens.BotFileName);
                 var helix = new TwitchHelix(session, botSession);
                 if (botSession is not null) log($"Bot chat account connected: replies will post as @{botSession.Login}.");
-                var rewardRoutes = BuildRewardRoutes(store, (title, cost, prompt) => helix.EnsureReward(title, cost, prompt), log);
-                if (rewardRoutes.Count == 0)
+                Dictionary<string, RewardRoute> rewardRoutes;
+                for (var delay = TimeSpan.FromSeconds(15); ; delay = delay * 2 > MaxRewardRetry ? MaxRewardRetry : delay * 2)
                 {
-                    log("Native Twitch idle: take a profile live (with a redemption name) to enable redemptions.");
-                    return;
+                    Exception? problem = null;
+                    rewardRoutes = BuildRewardRoutes(store, (title, cost, prompt) => helix.EnsureReward(title, cost, prompt), log, (profileId, reward, error) =>
+                    {
+                        problem ??= error;
+                        status?.ReportReward(profileId, new(reward is not null, reward?.Title ?? "", reward?.Cost ?? 0, error is null ? "" : TwitchStatus.Describe(error)));
+                    });
+                    if (rewardRoutes.Count > 0) break;
+                    if (problem is null)
+                    {
+                        status?.Report(TwitchState.Idle);
+                        log("Native Twitch idle: take a profile live (with a redemption name) to enable redemptions.");
+                        return;
+                    }
+                    // Starting CircuitOS before the internet is up must not leave redemptions off all stream.
+                    status?.ReportProblem(problem);
+                    log($"No channel-point reward is ready. Trying again in {delay.TotalSeconds:0}s…");
+                    await Task.Delay(delay, cancel);
                 }
                 var eventSub = new TwitchEventSub(session, helix,
                     redemption => HandleRedemption(redemption, rewardRoutes, service, helix, log),
                     chat => HandleChat(chat, service, helix, log),
-                    log);
+                    log, status: status);
                 await eventSub.RunAsync(cancel);
             }
             catch (OperationCanceledException) { }
-            catch (Exception ex) { log($"Native Twitch error: {ex.Message}"); }
+            catch (Exception ex) { status?.ReportProblem(ex); log($"Native Twitch error: {ex.Message}"); }
         }, cancel);
     }
+
+    private static readonly TimeSpan MaxRewardRetry = TimeSpan.FromMinutes(5);
 
     internal sealed record RewardRoute(string ProfileId, bool Manageable);
 
@@ -66,7 +85,8 @@ internal static class TwitchRuntime
     internal static Dictionary<string, string> BuildRewardMap(IDataStore store, Func<string, int, string, CustomReward> ensureReward, Action<string> log) =>
         BuildRewardRoutes(store, ensureReward, log).ToDictionary(kv => kv.Key, kv => kv.Value.ProfileId, StringComparer.Ordinal);
 
-    internal static Dictionary<string, RewardRoute> BuildRewardRoutes(IDataStore store, Func<string, int, string, CustomReward> ensureReward, Action<string> log)
+    internal static Dictionary<string, RewardRoute> BuildRewardRoutes(IDataStore store, Func<string, int, string, CustomReward> ensureReward, Action<string> log,
+        Action<string, CustomReward?, Exception?>? onResult = null)
     {
         var map = new Dictionary<string, RewardRoute>(StringComparer.Ordinal);
         foreach (var profile in store.ListProfiles().Where(p => p.IsLive))
@@ -75,20 +95,29 @@ internal static class TwitchRuntime
             {
                 if (TryGetStoredReward(store, profile.Id) is { } stored)
                 {
-                    if (!AddRewardMapping(map, stored, profile.Id, log)) continue;
+                    if (!AddRewardMapping(map, stored, profile.Id, log))
+                    {
+                        onResult?.Invoke(profile.Id, null, new InvalidDataException(SharedRewardProblem));
+                        continue;
+                    }
+                    onResult?.Invoke(profile.Id, stored, null);
                     log($"Reward '{stored.Title}' ({stored.Id}) -> profile '{profile.Id}' (stored mapping). ");
                     continue;
                 }
                 var reward = SyncRewardForProfile(store, profile.Id, ensureReward, log);
-                AddRewardMapping(map, reward, profile.Id, log);
+                if (AddRewardMapping(map, reward, profile.Id, log)) onResult?.Invoke(profile.Id, reward, null);
+                else onResult?.Invoke(profile.Id, null, new InvalidDataException(SharedRewardProblem));
             }
             catch (Exception ex)
             {
+                onResult?.Invoke(profile.Id, null, ex);
                 log($"Could not set up the reward for profile '{profile.Id}': {ex.Message}");
             }
         }
         return map;
     }
+
+    private const string SharedRewardProblem = "Another live game already uses this Twitch reward.";
 
     public static CustomReward SyncRewardForProfile(IDataStore store, string profileId, TwitchHelix helix, Action<string> log) =>
         SyncRewardForProfile(store, profileId, (title, cost, prompt) => helix.EnsureReward(title, cost, prompt), log);
@@ -240,7 +269,8 @@ internal static class TwitchRuntime
             return;
         }
         var profileId = route.ProfileId;
-        log($"Redemption: {redemption.UserName} -> '{redemption.RewardTitle}'  [profile {profileId}]");
+        // No viewer name: this line also goes to the log file.
+        log($"Redemption: '{redemption.RewardTitle}'  [profile {profileId}]");
         var inventoryWriteStarted = false;
         var statusAttempted = false;
         try

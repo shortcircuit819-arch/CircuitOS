@@ -77,7 +77,7 @@ internal sealed class TwitchSession
     {
         var tokens = _state.Tokens;
         if (tokens is null || tokens.UserId != _userId)
-            throw new InvalidOperationException("The Twitch session ended or changed accounts. Reconnect before using Twitch.");
+            throw new TwitchApiException(401, "The Twitch session ended or changed accounts. Reconnect before using Twitch.");
         return tokens;
     }
 
@@ -243,7 +243,7 @@ internal sealed class TwitchHelix
             return Send(method, url, body, retried: true, session: auth);
         }
         if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException($"Twitch Helix {method} {Trim(url)} → {(int)response.StatusCode}: {text}");
+            throw new TwitchApiException((int)response.StatusCode, $"Twitch Helix {method} {Trim(url)} → {(int)response.StatusCode}: {text}");
 
         return string.IsNullOrWhiteSpace(text) ? new JsonObject() : JsonNode.Parse(text) as JsonObject ?? new JsonObject();
     }

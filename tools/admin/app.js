@@ -374,12 +374,11 @@ function renderSessionPanel() {
   const esc = value => String(value).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const { mode, twitch, dataPath } = lastSession;
   const cloud = mode === "cloud";
-  const expired = twitch?.expiresAt ? new Date(twitch.expiresAt).getTime() <= Date.now() : false;
   panel.innerHTML = `
     <div class="session-panel-title">Twitch</div>
     <div class="session-summary ${twitch ? "connected" : ""}">
       <strong>${twitch ? `@${esc(twitch.login || twitch.displayName)}` : "Not signed in"}</strong>
-      <span>${twitch ? (expired ? "Refresh your login when you are ready to go live." : "Connected on this PC.") : "Connect Twitch when you want native rewards."}</span>
+      <span>${twitch ? "Signed in on this PC." : "Connect Twitch when you want native rewards."}</span>
     </div>
     <div class="session-actions">
       ${twitch
@@ -1139,10 +1138,12 @@ function renderTwitchSettings() {
   const { twitch } = lastSession;
   const liveProfiles = (profilesData.profiles || []).filter(profile => profile.isLive || profile.active);
   const configuredReward = String(systemProfile.redemptionName || "").trim();
-  const tokenExpired = twitch?.expiresAt ? new Date(twitch.expiresAt).getTime() <= Date.now() : false;
 
-  status.textContent = twitch ? "CONNECTED" : "CONNECT TWITCH";
-  status.className = `metric-chip ${twitch ? "valid" : "warning"}`;
+  // A saved login is not a connection: the chip follows what the listener is doing right now.
+  const connection = twitch ? (typeof streamCheck === "undefined" ? null : streamCheck)?.twitch.state || "connecting" : "signed-out";
+  const tokenExpired = connection === "sign-in";
+  status.textContent = { listening: "LISTENING", connecting: "CONNECTING", retrying: "NOT CONNECTED", "sign-in": "SIGN IN AGAIN", idle: "SIGNED IN, NO REWARD", "signed-out": "CONNECT TWITCH" }[connection] || "CHECKING";
+  status.className = `metric-chip ${connection === "listening" ? "valid" : "warning"}`;
 
   account.replaceChildren();
   const accountCopy = element("div", "twitch-account-copy");
@@ -1150,7 +1151,7 @@ function renderTwitchSettings() {
     element("span", "", "TWITCH ACCOUNT"),
     element("strong", "", twitch ? `@${twitch.login || twitch.displayName}` : "Connect Twitch"),
     element("small", "", twitch
-      ? (tokenExpired ? "Refresh login before using native rewards." : "Connected and ready for Twitch setup.")
+      ? (connection === "sign-in" ? "Your Twitch sign-in ended. Refresh your login." : "Signed in on this PC.")
       : "Sign in when you want CircuitOS to manage rewards directly.")
   );
   const accountActions = element("div", "twitch-actions");

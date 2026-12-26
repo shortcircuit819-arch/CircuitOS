@@ -29,6 +29,9 @@ internal static class Program
     private static readonly object _twitchRuntimeLock = new();
     private static CancellationTokenSource? _twitchRuntimeCancellation;
     private static Task? _twitchRuntimeTask;
+    private static readonly TwitchStatus _twitchStatus = new();
+    private static readonly OverlayPresence _overlayPresence = new();
+    private static CircuitWindow? _window;
 
     [STAThread]
     public static int Main(string[] args)
@@ -84,6 +87,14 @@ internal static class Program
         // starter catalog up). No-op for dev/portable (they already resolved to a populated Data folder).
         SeedInstalledDataIfEmpty(options.DataPath, AppContext.BaseDirectory);
 
+        // One copy per data folder: two would overwrite each other's viewer data. A second launch brings
+        // the first window forward instead.
+        using var instance = AcquireInstance(options);
+        if (instance is null) return options.Headless ? 1 : 0;
+        AppLog.Open(options.DataPath);
+        AppDomain.CurrentDomain.UnhandledException += (_, crash) => AppLog.Write($"Unexpected stop: {crash.ExceptionObject}");
+        AppLog.Write("CircuitOS started.");
+
         // The local file store is always created: it provides the active profile id and the
         // local folder used to serve the OBS overlay (overlay statics/state stay local even
         // when game data lives in the cloud). With --cloud, game data is read/written through
@@ -115,7 +126,7 @@ internal static class Program
             catch (Exception ex)
             {
                 _cloudError = ex.Message;
-                Console.Error.WriteLine($"Cloud mode unavailable — starting in local mode: {ex.Message}");
+                AppLog.Write($"Cloud mode unavailable — starting in local mode: {ex.Message}");
                 store = localStore;
                 _sessionMode = "local";
             }
@@ -130,10 +141,8 @@ internal static class Program
         _dataRoot = options.DataPath;
         _headless = options.Headless;
 
-        PublishOverlayStaticsForLiveProfiles(options.OverlayPath, overlayDataPath, store);
-
         try { service.RecoverEmptyProfile(store.ActiveProfileId); }
-        catch (Exception ex) { Console.Error.WriteLine($"Could not set up the selected profile: {ex.Message}"); }
+        catch (Exception ex) { AppLog.Write($"Could not set up the selected profile: {ex.Message}"); }
 
         if (!store.Exists(DataKeys.Catalog))
         {
@@ -151,8 +160,11 @@ internal static class Program
             var port = ResolvePort(options.Port);
             var achievementBackfill = service.InitializeAchievements();
             foreach (var error in (achievementBackfill["errors"] as JsonArray ?? new JsonArray()))
-                Console.Error.WriteLine($"Achievement backfill needs attention: {error}");
+                AppLog.Write($"Achievement backfill needs attention: {error}");
             _port = port;
+            instance.Announce(port);
+            // After the port is known: each overlay page is told where to report that it is open.
+            PublishOverlayStaticsForLiveProfiles(options.OverlayPath, overlayDataPath, store);
             UpdateService.ConfigureRestart(options with { Port = port }, args.Contains("--cloud"));
             if (options.Headless)
                 Console.WriteLine($"Listening on http://127.0.0.1:{port}/");
@@ -176,6 +188,7 @@ internal static class Program
 
             ApplicationConfiguration.Initialize();
             using var window = new CircuitWindow(url);
+            _window = window;
             Application.Run(window);
 
             StopNativeTwitch();
@@ -188,12 +201,48 @@ internal static class Program
         }
         catch (Exception exception)
         {
-            if (options.Headless)
-                Console.Error.WriteLine(exception);
+            AppLog.Write($"CircuitOS could not start or stopped: {exception}");
             if (!options.Headless)
                 MessageBox.Show(exception.Message, "CircuitOS could not start", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
+    }
+
+    // Null means another copy already has this data folder (and has been brought forward if possible).
+    private static InstanceLock? AcquireInstance(RuntimeOptions options)
+    {
+        // An update restarts the app while the old copy is still closing, so a held lock gets a few
+        // seconds to clear unless a running copy answers.
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (true)
+        {
+            if (InstanceLock.TryAcquire(options.DataPath) is { } acquired) return acquired;
+            if (!options.Headless && InstanceLock.RunningPort(options.DataPath) is { } port && BringRunningCopyForward(port)) return null;
+            if (DateTime.UtcNow >= deadline) break;
+            Thread.Sleep(250);
+        }
+        const string message = "CircuitOS is already running with this data folder. Close the other copy first.";
+        if (options.Headless) Console.Error.WriteLine(message);
+        else MessageBox.Show(message, "CircuitOS", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        return null;
+    }
+
+    private static bool BringRunningCopyForward(int port)
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+            using var response = http.PostAsync($"http://127.0.0.1:{port}/api/app/focus", null).GetAwaiter().GetResult();
+            return response.IsSuccessStatusCode;
+        }
+        catch { return false; }
+    }
+
+    // The selected profile's own folder. The startup folder stops being right after a profile switch.
+    private static string CurrentOverlayDataPath(CircuitService service, string startupPath)
+    {
+        var folder = Path.Combine(_dataRoot, "profiles", service.Store.ActiveProfileId);
+        return Directory.Exists(folder) ? folder : startupPath;
     }
 
     private static int ResolvePort(int preferredPort)
@@ -222,10 +271,11 @@ internal static class Program
         lock (_twitchRuntimeLock)
         {
             StopNativeTwitch();
+            _twitchStatus.Reset(TwitchState.SignedOut);
             if (appCancel.IsCancellationRequested) return;
 
             var linked = CancellationTokenSource.CreateLinkedTokenSource(appCancel);
-            var task = TwitchRuntime.TryStart(service.Store, service, _dataRoot, Console.WriteLine, linked.Token);
+            var task = TwitchRuntime.TryStart(service.Store, service, _dataRoot, AppLog.Write, linked.Token, _twitchStatus);
             if (task is null)
             {
                 linked.Dispose();
@@ -300,7 +350,28 @@ internal static class Program
                 return;
             }
             var path = request.Url?.AbsolutePath ?? "/";
-            if (request.HttpMethod == "GET" && path == "/api/health")
+            // The overlay page is a local file in OBS, so it can only send a plain GET with no reply to
+            // read. All this can change is "last seen", which is why it needs no further protection.
+            if (request.HttpMethod == "GET" && path == "/api/overlay/seen")
+            {
+                _overlayPresence.Report(request.QueryString["profile"], request.QueryString["obs"] == "1",
+                    request.QueryString["shown"], DateTimeOffset.UtcNow);
+                context.Response.StatusCode = 204;
+                return;
+            }
+            overlayDataPath = CurrentOverlayDataPath(service, overlayDataPath);
+            if (request.HttpMethod == "GET" && path == "/api/stream-check")
+                await SendJsonAsync(context, 200, StreamCheck.Build(service.Store, _sessionTwitch?.Login, _twitchStatus.Read(), _overlayPresence, DateTimeOffset.UtcNow));
+            else if (request.HttpMethod == "POST" && path == "/api/overlay/test")
+                await SendResultAsync(context, service.SendTestReveal());
+            else if (request.HttpMethod == "GET" && path == "/api/log")
+                await SendJsonAsync(context, 200, new { ok = true, lines = AppLog.Tail(60) });
+            else if (request.HttpMethod == "POST" && path == "/api/app/focus")
+            {
+                _window?.BringForward();
+                await SendJsonAsync(context, 200, new { ok = true });
+            }
+            else if (request.HttpMethod == "GET" && path == "/api/health")
                 await SendJsonAsync(context, 200, new
                 {
                     ok = true,
@@ -319,6 +390,7 @@ internal static class Program
                 StopNativeTwitch();
                 TwitchSession.ClearTokens(_dataRoot);
                 _sessionTwitch = null;
+                _twitchStatus.Reset(TwitchState.SignedOut);
                 await SendJsonAsync(context, 200, new { ok = true });
             }
             else if (request.HttpMethod == "POST" && path == "/api/twitch/login")
@@ -469,7 +541,7 @@ internal static class Program
                 await SendResultAsync(context, profileResult);
                 if (profileResult.Status == 200)
                 {
-                    PublishOverlayStaticsForLiveProfiles(overlayPath, overlayDataPath, service.Store);
+                    PublishOverlayStaticsForLiveProfiles(overlayPath, CurrentOverlayDataPath(service, overlayDataPath), service.Store);
                     RefreshNativeTwitch(service, cancel);
                 }
             }
@@ -500,6 +572,7 @@ internal static class Program
         }
         catch (Exception exception)
         {
+            AppLog.Write($"Request failed ({context.Request.Url?.AbsolutePath}): {exception.Message}");
             await SendJsonAsync(context, 500, new { ok = false, errors = new[] { exception.Message } });
         }
         finally
@@ -966,6 +1039,7 @@ internal static class Program
             ["/index.html"] = ("index.html", "text/html; charset=utf-8"),
             ["/styles.css"] = ("styles.css", "text/css; charset=utf-8"),
             ["/app.js"] = ("app.js", "application/javascript; charset=utf-8"),
+            ["/stream-check.js"] = ("stream-check.js", "application/javascript; charset=utf-8"),
             ["/circuitos-icon.png"] = ("circuitos-icon.png", "image/png")
         };
         if (!files.TryGetValue(path, out var entry))
@@ -1467,6 +1541,10 @@ internal static class Program
                 if (File.Exists(src)) File.Copy(src, Path.Combine(targetDir, fileName), overwrite: true);
             }
             PublishOverlayConfig(dataPath, targetDir);
+            if (_port > 0)
+                File.WriteAllText(Path.Combine(targetDir, "overlay-runtime.json"),
+                    new System.Text.Json.Nodes.JsonObject { ["port"] = _port, ["profileId"] = Path.GetFileName(dataPath) }.ToJsonString(),
+                    new System.Text.UTF8Encoding(false));
         }
         catch { }
     }
@@ -1532,7 +1610,8 @@ internal static class Program
         var dataMimes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["overlay-state.json"] = "application/json; charset=utf-8",
-            ["overlay-config.json"] = "application/json; charset=utf-8"
+            ["overlay-config.json"] = "application/json; charset=utf-8",
+            ["overlay-runtime.json"] = "application/json; charset=utf-8"
         };
 
         string filePath;
