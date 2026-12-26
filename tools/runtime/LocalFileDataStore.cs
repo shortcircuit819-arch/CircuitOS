@@ -545,12 +545,12 @@ internal sealed class LocalFileDataStore : ILocalDataStore
 
     private static void WhenFree(Action action) => WhenFree(() => { action(); return true; });
 
-    // ERROR_ACCESS_DENIED (what a swap reports while a reader has the file open), ERROR_SHARING_VIOLATION
-    // and ERROR_LOCK_VIOLATION. All three leave the files as they were.
+    // ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION, and ERROR_UNABLE_TO_REMOVE_REPLACED,
+    // which a swap reports while a reader has the file open. All four leave the files as they were.
     private static bool IsBusy(Exception error) =>
         OperatingSystem.IsWindows()
         && error is IOException or UnauthorizedAccessException
-        && (error.HResult & 0xFFFF) is 5 or 32 or 33;
+        && (error.HResult & 0xFFFF) is 5 or 32 or 33 or 1175;
 
     private static JsonObject ParseFile(string path)
     {

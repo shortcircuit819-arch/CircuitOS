@@ -186,8 +186,8 @@ internal static class ScrapLedgerTests
         {
             var held = new FileStream(fixture.InventoryPath, FileMode.Open, FileAccess.Read, share);
             var release = Task.Run(async () => { await Task.Delay(300); held.Dispose(); });
-            fixture.Pull();
-            release.Wait();
+            try { fixture.Pull(); }
+            finally { release.Wait(); }
         }
         Require(fixture.Viewer()["components"]!.AsObject().Sum(item => item.Value!.GetValue<long>()) == 6, "Both pulls must be saved.");
     }
