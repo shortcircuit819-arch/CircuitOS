@@ -8,7 +8,7 @@ Viewers redeem a reward, discover an item in chat and on your stream, and build 
 
 **[Download for Windows](https://github.com/shortcircuit819-arch/CircuitOS/releases/latest)** · **[itch.io](https://shortcircuit819.itch.io/circuitos)** · **[Setup guide](docs/installation-and-updates.md)**
 
-Current application version: **1.2.0** · Windows x64 · Free under the [MIT License](LICENSE)
+Current application version: **1.3.0** · Windows x64 · Free under the [MIT License](LICENSE)
 
 ## How it works
 
@@ -41,9 +41,9 @@ Circuit Components, an electronics-themed collection, is included to get you sta
 ## Start streaming
 
 1. Download **`CircuitOS-win-Setup.exe`** from the [latest release](https://github.com/shortcircuit819-arch/CircuitOS/releases/latest) and install it.
-2. Complete the setup wizard and customize your collection.
-3. Connect Twitch and configure the channel-point reward. Native integration handles redemptions and chat; no scripts or developer account are needed.
-4. Add the overlay to OBS using **Overlay Editor → OBS Setup**. See the [OBS guide](docs/obs-lower-quarter.md).
+2. Pick a ready-made game or type your own list of items.
+3. Sign in with Twitch and turn on rewards. Native integration handles redemptions and chat; no scripts or developer account are needed.
+4. Add the overlay to OBS and send a test reveal; setup shows the path to paste. See the [OBS guide](docs/obs-lower-quarter.md).
 
 You need **Windows x64** and a Twitch channel with **channel-point rewards available** for live redemptions. OBS displays the optional stream overlay. The .NET runtime is bundled; the app uses Microsoft Edge WebView2. CircuitOS is an independent project, not an official Twitch or OBS product.
 
@@ -60,13 +60,13 @@ Local storage is the default. Optional cloud storage requires your own Appwrite 
 - [Report a bug](https://github.com/shortcircuit819-arch/CircuitOS/issues/new?template=bug_report.yml) or [suggest a feature](https://github.com/shortcircuit819-arch/CircuitOS/issues/new?template=feature_request.yml).
 - [Installation and updates](docs/installation-and-updates.md) · [OBS setup](docs/obs-lower-quarter.md) · [Configuration editor](docs/configuration-editor.md)
 - [Collection imports](docs/collection-importer.md) · [Collection packs](docs/collection-packs.md) · [Salvage](docs/salvage.md) · [Gifting](docs/gifting.md) · [Achievements](docs/achievements.md)
-- [Latest patch notes](docs/patch-notes/v1.2.0.md) · [Release history](docs/release-history.md)
+- [Latest patch notes](docs/patch-notes/v1.3.0.md) · [Release history](docs/release-history.md)
 
 Include your app version, install type, reproduction steps, and a redacted diagnostics report if useful. Do not post tokens, cloud credentials, or private viewer data.
 
 ## What's next
 
-Version 1.1.0 adds achievements and badges, including awards for existing viewers. Version 1.2.0 adds the [Economy Assistant](docs/economy-assistant.md), [gifting](docs/gifting.md) and a [Scrap history](docs/salvage.md) for each viewer. Trading and purchase safeguards build toward the proposed 2.0 Shop and Currency Workshop. See the [roadmap](docs/roadmap.md) for the planned sequence; future features have no promised release dates.
+Version 1.1.0 adds achievements and badges, including awards for existing viewers. Version 1.2.0 adds the [Economy Assistant](docs/economy-assistant.md), [gifting](docs/gifting.md) and a [Scrap history](docs/salvage.md) for each viewer. Version 1.3.0 adds a guided setup, a simpler Home and menu, and live checks for Twitch and OBS. Trading and purchase safeguards build toward the proposed 2.0 Shop and Currency Workshop. See the [roadmap](docs/roadmap.md) for the planned sequence; future features have no promised release dates.
 
 CircuitOS remains local-first, with optional bring-your-own Appwrite storage. Hosted cloud, online viewer profiles, and an online module marketplace are parked. A Twitch extension remains a stretch goal.
 

@@ -8,10 +8,10 @@ included as the starter profile.
 FIRST LAUNCH
 ------------
 1. Double-click CircuitOS.exe.
-2. Choose Blank Collection or the Circuit Components starter in the wizard.
-3. Name the game, redemption, items, collections, and currency.
-4. Create the first collection and review the setup.
-5. Complete the wizard, then connect your Twitch account to go live.
+2. Pick a ready-made game, or start with your own list of items.
+3. Sign in with Twitch and turn on rewards.
+4. Add the overlay to OBS using the path shown.
+5. Send a test reveal and watch it appear in your scene.
 
 Branding, commands, messages, collections, rates, events, boosts, and salvage
 values remain editable after first-run setup.
@@ -21,7 +21,7 @@ while CircuitOS is open. Use Refresh Live Data for a full reload from disk.
 
 CONNECT TWITCH
 --------------
-1. Open the Twitch section inside CircuitOS.
+1. Open Stream, then Twitch.
 2. Click Connect Twitch and approve the one-time login (no developer account
    or config files needed).
 3. CircuitOS creates and manages the channel-point reward for you.

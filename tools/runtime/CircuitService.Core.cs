@@ -305,10 +305,12 @@ internal sealed partial class CircuitService
             // Guard chat-command collisions only when the edited profile is itself live; drafts save freely.
             if (IsProfileLive(profileId)) errors.AddRange(LiveProfileCollisions(profile, profileId));
             if (errors.Count > 0) return Error(errors);
+            var previous = _store.ReadProfileData(profileId, DataKeys.Profile);
             var backup = _store.ForProfile(profileId).WriteAtomic(DataKeys.Profile, profile, "system-profile", Timestamp());
             return Ok(new JsonObject
             {
-                ["ok"] = true, ["savedAtUtc"] = DateTime.UtcNow.ToString("O"), ["backup"] = backup
+                ["ok"] = true, ["savedAtUtc"] = DateTime.UtcNow.ToString("O"), ["backup"] = backup,
+                ["overlayLabels"] = RewordOverlay(profileId, previous, profile)
         });
         }
     }
@@ -572,6 +574,13 @@ internal sealed partial class CircuitService
 
         var configurationResult = SaveConfiguration(configuration!);
         if (configurationResult.Status != 200) return configurationResult;
+        // Before the profile, whose existence marks setup as finished.
+        if (GetOverlayConfig()["config"]?.DeepClone() is JsonObject { Count: > 0 } overlay)
+        {
+            OverlayWords.Apply(overlay, null, profile);
+            OverlayWords.ApplyColors(overlay, request["overlayColors"] as JsonObject);
+            _store.WriteAtomic(DataKeys.OverlayConfig, overlay, "overlay-config", Timestamp());
+        }
         // First-run creates a draft/editing profile. Command collisions are enforced when a
         // profile goes live, not while initializing a new profile from the wizard.
         var profileBackup = _store.WriteAtomic(DataKeys.Profile, profile, "system-profile", Timestamp());
@@ -816,7 +825,7 @@ internal sealed partial class CircuitService
                 ["tierLabel"] = redemption.Pull.TierLabel ?? "",
                 ["achievements"] = achievements?.DeepClone() ?? new JsonArray()
             };
-            _overlayStore.WriteOverlayState(profileId, state);
+            PublishReveal(profileId, state);
         }
         catch
         {

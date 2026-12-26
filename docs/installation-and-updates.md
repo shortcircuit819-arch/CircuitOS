@@ -50,16 +50,17 @@ Old CircuitOS-Update-&lt;version&gt;.zip instructions belong to the legacy packa
 
 ## First run
 
-On first launch (no `system-profile.json`) the setup wizard runs once. It configures:
+On first launch (no `system-profile.json`) a four-step setup opens:
 
-- A blank game or the Circuit Components starter catalog
-- Your game and redemption names, plus an accent color
-- Optional panel, item, collection, and currency wording under **Customize wording**
-- Starter items and a review before creating the game
+1. **Pick a game.** Choose a ready-made game (Cloudberry Cafe, Wayfarer's Cache, Quiet Orbit Discoveries or
+   Circuit Components) and see its reveal, or choose **Start with my own list** and type your items.
+2. **Connect Twitch.** Sign in and turn on rewards.
+3. **Add to OBS.** Copy the overlay path into a Browser Source. The page notices when OBS opens it.
+4. **Test reveal.** Send a sample to your scene without spending points.
 
-The defaults let you continue without customizing every label. Blank games use Scrap
-as their in-game currency, separate from Twitch channel points. Change wording and
-commands later in **Game Profile**, and themes in **Appearance → Design Mode**.
+The game is created after step 1. Later steps can be skipped or closed; **Setup steps** on Home opens them
+again. Change wording and commands later in **Game → Names & Commands**, and themes in
+**Settings → Appearance → Design Mode**.
 
 Fresh installs intentionally omit `Data\system-profile.json` so the wizard runs. Updates never restart
 first-run setup.
@@ -68,9 +69,9 @@ first-run setup.
 
 ## Go live on Twitch
 
-After the wizard creates your game, Overview expands **Get ready to stream**. Existing installations start with the guide collapsed; click its heading to reopen it. Your expanded/collapsed choice is remembered on this installation. Follow its links to connect Twitch, enable rewards for the intended profile, configure its reward, and open the Overlay Editor. Reward enablement does not mean Twitch or OBS is connected. Preview states show sample visuals; they do not confirm Twitch or OBS connectivity.
+Home shows whether Twitch, the reward and the overlay in OBS are working right now, with a button for whatever still needs doing. Preview states in the Overlay Editor show sample visuals; they do not confirm Twitch or OBS connectivity.
 
-Open **Twitch** and connect your account. The one-time login needs no developer account or config files.
+Open **Stream → Twitch** and connect your account. The one-time login needs no developer account or config files.
 CircuitOS creates and manages the channel-point reward, then handles redemptions, chat commands, and
 pull announcements directly through EventSub.
 

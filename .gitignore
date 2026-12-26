@@ -56,3 +56,6 @@ ios/
 
 # Isolated feature checkouts
 .worktrees/
+data/logs/
+data/.circuitos.lock
+data/.circuitos.instance.json

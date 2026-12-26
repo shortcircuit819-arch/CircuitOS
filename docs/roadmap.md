@@ -30,10 +30,10 @@ The missing piece is the **spend side** — that's what this roadmap builds towa
 
 ## The path (all local)
 
-**Release order: 1.1 achievements, then 1.2 Economy Assistant, then 1.3 → 1.4 → 2.0.**
+**Release order: 1.1 achievements, then 1.2 Economy Assistant, then 1.3 easier setup, then trading → shops readiness → 2.0.**
 The original planning labels were reversed; these headings now match application versions.
 
-**Critical path to the store: `1.3 → 1.4 → 2.0`.**
+**Critical path to the store: `trading → shops readiness → 2.0`.**
 
 ### 1.1 — Achievements & badges
 
@@ -47,14 +47,22 @@ pace and Scrap salvage payouts through explained suggestions and optional bounde
 adjustments. Includes catalog autosave/undo and clearer setup guidance. Existing inventories,
 badges and balances are preserved. A detailed activity dashboard is not the goal.
 
-### 1.3 — Trading & gifting  *(critical path)*
+### 1.3 — Easier setup and live checks
+
+Published in 1.3.0 on December 26, 2026. Setup ends with a test reveal on stream, Home says whether the
+game is ready to go live, and the menu is down to five items.
+
+### Next — Trading  *(critical path)*
+
+Gifting shipped in 1.2.0.
+
 Local, atomic transfers of items and currency between viewers in the channel. A strong engagement
 driver on its own — and it builds the exact **"give something to another viewer"** plumbing the
 store needs, because the shop lets you buy a perk **for a viewer**, not just yourself. A transfer is
 a transaction that must commit both viewers' changes together; locking each write separately
 is not enough to guarantee an atomic transfer.
 
-### 1.4 — Shops readiness  *(critical path)*
+### Then — Shops readiness  *(critical path)*
 The wallet graduates from a bare inventory field into a real **economy ledger**: configurable
 currencies and earning rules, a **transaction / audit history** (who bought what, when), and abuse
 safeguards (rate limits, negative-balance and price validation). This is the plumbing the store
@@ -65,7 +73,7 @@ A streamer-configurable store where viewers spend Scrap:
 
 - **The perk shop (the differentiator).** The streamer defines buyable **gameplay modifiers** —
   e.g. "no-dupe pulls" (guaranteed unique for a stretch), "no-unique pulls", pull boosts —
-  purchasable **for yourself or gifted to a viewer** (rides 1.3's transfer semantics). A purchase is
+  purchasable **for yourself or gifted to a viewer** (rides the transfer semantics of gifting). A purchase is
   an atomic Scrap deduction plus the pull engine honoring the active perk. Buyable pull modifiers
   are the planned signature feature.
 - **Sinks for the whales.** Optional gambling / lottery / mystery-pull sinks aimed at viewers
@@ -84,7 +92,7 @@ Buyable pull-modifiers are new, so 2.0's design must answer:
 - How long does it **last** — N pulls, a time window, or until consumed?
 - How does **`PullEngine`** apply it at pull time, and how do stacked/conflicting perks resolve?
 
-This deserves its own design pass once 1.4 lands and the exact perk catalog is chosen.
+This deserves its own design pass once shops readiness lands and the exact perk catalog is chosen.
 
 ## Parked (would need a hosted backend — deliberately not built)
 

@@ -24,7 +24,7 @@ internal sealed partial class CircuitService
                 ["format"] = "circuitmodule",
                 ["version"] = "1",
                 ["name"] = profileName,
-                ["circuitosVersion"] = "1.2.0",
+                ["circuitosVersion"] = "1.3.0",
                 ["exportedAt"] = DateTimeOffset.UtcNow.ToString("O")
             },
             ["catalog"] = JsonNode.Parse(catalog.ToJsonString())!
@@ -152,7 +152,7 @@ internal sealed partial class CircuitService
             ["version"] = "1",
             ["name"] = gameName,
             ["collectionCount"] = shared.Count,
-            ["circuitosVersion"] = "1.2.0",
+            ["circuitosVersion"] = "1.3.0",
             ["exportedAt"] = DateTimeOffset.UtcNow.ToString("O")
         };
         if (!shareAll)
@@ -238,7 +238,11 @@ internal sealed partial class CircuitService
             [DataKeys.Profile] = newProfile
         };
         var overlayConfig = _store.TryRead(DataKeys.OverlayConfig);
-        if (overlayConfig is not null) files[DataKeys.OverlayConfig] = overlayConfig.DeepClone();
+        if (overlayConfig?.DeepClone() is JsonObject importedOverlay)
+        {
+            OverlayWords.Apply(importedOverlay, current as JsonObject, newProfile);
+            files[DataKeys.OverlayConfig] = importedOverlay;
+        }
 
         try { _store.ImportProfileData(id, files); }
         catch (Exception ex)

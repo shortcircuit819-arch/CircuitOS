@@ -37,7 +37,7 @@ jobs:
           node-version: 22
 
       - name: Run admin editor regressions
-        run: node --test tools/admin.tests/editor-state.test.cjs tools/admin.tests/catalog-autosave.test.cjs
+        run: node --test tools/admin.tests/editor-state.test.cjs tools/admin.tests/catalog-autosave.test.cjs tools/admin.tests/stream-check.test.cjs tools/admin.tests/setup.test.cjs
 
       - name: Install Velopack CLI
         run: dotnet tool install -g vpk

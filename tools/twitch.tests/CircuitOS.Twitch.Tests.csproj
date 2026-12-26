@@ -30,6 +30,8 @@
     <Compile Include="..\runtime\AppwriteOptions.cs" Link="AppwriteOptions.cs" />
     <Compile Include="..\runtime\TwitchOptions.cs" Link="TwitchOptions.cs" />
     <Compile Include="..\runtime\TwitchAuth.cs" Link="TwitchAuth.cs" />
+    <Compile Include="..\runtime\StreamStatus.cs" Link="StreamStatus.cs" />
+    <Compile Include="..\runtime\OverlayWords.cs" Link="OverlayWords.cs" />
     <Compile Include="..\runtime\TwitchHelix.cs" Link="TwitchHelix.cs" />
     <Compile Include="..\runtime\TwitchEventSub.cs" Link="TwitchEventSub.cs" />
     <Compile Include="..\runtime\TwitchRuntime.cs" Link="TwitchRuntime.cs" />

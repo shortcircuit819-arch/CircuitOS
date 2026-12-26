@@ -48,6 +48,19 @@ Overlay publishing is noncritical. If its directory or state file cannot be
 updated, CircuitOS logs a warning while preserving the successful inventory
 save and normal redemption messages.
 
-After a test redemption, confirm that the modified time on
-`overlay\overlay-state.json` changes immediately. If it does not, check the
-CircuitOS log for an overlay update warning.
+## Check it before you stream
+
+Home shows whether Twitch, the channel-point reward and the overlay in
+OBS are working. **Send test reveal** puts a sample on the overlay without
+spending points or changing a viewer, and says whether OBS showed it.
+
+The overlay page reports to CircuitOS on this PC every few seconds. After an
+update, refresh the Browser Source once so OBS loads the new page. A source set
+to shut down while hidden only reports while it is visible.
+
+When several viewers redeem together, their reveals are shown one after
+another, each for a shorter time.
+
+If something goes wrong, **Copy help report** on Home collects the
+status and recent log lines without viewer names or logins. The log itself is
+`logs\circuitos.log` in the data folder.

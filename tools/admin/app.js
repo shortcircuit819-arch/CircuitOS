@@ -1,7 +1,7 @@
 const viewTitles = {
-  overview: "System Overview",
-  branding: "Game Profile",
-  messages: "Message Templates",
+  overview: "Home",
+  branding: "Names & Commands",
+  messages: "Chat Messages",
   twitch: "Twitch Settings",
   economy: "Scrap Economy",
   viewers: "Viewer Inventory",
@@ -184,9 +184,6 @@ let runtimeInfo = { runtime: "unknown", version: "unknown" };
 let dirty = false;
 let operationalRefreshInFlight = false;
 let firstRunStarterConfiguration = null;
-let wizardStep = 1;
-let wizardPreset = "blank";
-let wizardInitialized = false;
 let collectionImportPreview = null;
 let eventImportPreview = null;
 let overlayConfig = null;
@@ -206,6 +203,8 @@ function showNotice(message, type = "info") {
   notice.hidden = false;
   notice.className = `notice ${type}`;
   notice.textContent = message;
+  // Setup covers the page, so it shows the message too.
+  if (setupIsOpen()) setSetupMessage(message, type);
 }
 
 function clearNotice() {
@@ -374,12 +373,11 @@ function renderSessionPanel() {
   const esc = value => String(value).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const { mode, twitch, dataPath } = lastSession;
   const cloud = mode === "cloud";
-  const expired = twitch?.expiresAt ? new Date(twitch.expiresAt).getTime() <= Date.now() : false;
   panel.innerHTML = `
     <div class="session-panel-title">Twitch</div>
     <div class="session-summary ${twitch ? "connected" : ""}">
       <strong>${twitch ? `@${esc(twitch.login || twitch.displayName)}` : "Not signed in"}</strong>
-      <span>${twitch ? (expired ? "Refresh your login when you are ready to go live." : "Connected on this PC.") : "Connect Twitch when you want native rewards."}</span>
+      <span>${twitch ? "Signed in on this PC." : "Connect Twitch when you want native rewards."}</span>
     </div>
     <div class="session-actions">
       ${twitch
@@ -786,8 +784,6 @@ function applySystemProfile() {
   document.querySelector('[data-view="economy"]').textContent = `${systemProfile.currencyName} Economy`;
   document.querySelector('[data-view="collections"]').textContent = `Main ${titleCase(systemProfile.collectionPlural)}`;
   document.querySelector('[data-view="events"]').textContent = `Event ${titleCase(systemProfile.collectionPlural)}`;
-  const collectionsGroupSummary = document.querySelector("#collectionsNav > summary");
-  if (collectionsGroupSummary) collectionsGroupSummary.textContent = titleCase(systemProfile.collectionPlural);
   const cooldownInput = document.getElementById("profileCooldown");
   if (cooldownInput) cooldownInput.value = systemProfile.redeemCooldownSeconds ?? 120;
   const dupProtInput = document.getElementById("profileDupProtection");
@@ -958,6 +954,8 @@ async function saveSystemProfile() {
     if (!response.ok || !result.ok) throw new Error((result.errors || ["Profile save failed."]).join(" "));
     profileConfigured = true;
     profileDirty = JSON.stringify(systemProfile) !== submittedProfile;
+    // The server reworded overlay labels the streamer hadn't changed; keep the open editor in step.
+    if (overlayConfig?.labels) Object.assign(overlayConfig.labels, result.overlayLabels);
     renderAll();
     updateProfileStatus();
     await refreshBackupIndex(false);
@@ -1139,10 +1137,12 @@ function renderTwitchSettings() {
   const { twitch } = lastSession;
   const liveProfiles = (profilesData.profiles || []).filter(profile => profile.isLive || profile.active);
   const configuredReward = String(systemProfile.redemptionName || "").trim();
-  const tokenExpired = twitch?.expiresAt ? new Date(twitch.expiresAt).getTime() <= Date.now() : false;
 
-  status.textContent = twitch ? "CONNECTED" : "CONNECT TWITCH";
-  status.className = `metric-chip ${twitch ? "valid" : "warning"}`;
+  // A saved login is not a connection: the chip follows what the listener is doing right now.
+  const connection = twitch ? (typeof streamCheck === "undefined" ? null : streamCheck)?.twitch.state || "connecting" : "signed-out";
+  const tokenExpired = connection === "sign-in";
+  status.textContent = { listening: "LISTENING", connecting: "CONNECTING", retrying: "NOT CONNECTED", "sign-in": "SIGN IN AGAIN", idle: "SIGNED IN, NO REWARD", "signed-out": "CONNECT TWITCH" }[connection] || "CHECKING";
+  status.className = `metric-chip ${connection === "listening" ? "valid" : "warning"}`;
 
   account.replaceChildren();
   const accountCopy = element("div", "twitch-account-copy");
@@ -1150,7 +1150,7 @@ function renderTwitchSettings() {
     element("span", "", "TWITCH ACCOUNT"),
     element("strong", "", twitch ? `@${twitch.login || twitch.displayName}` : "Connect Twitch"),
     element("small", "", twitch
-      ? (tokenExpired ? "Refresh login before using native rewards." : "Connected and ready for Twitch setup.")
+      ? (connection === "sign-in" ? "Your Twitch sign-in ended. Refresh your login." : "Signed in on this PC.")
       : "Sign in when you want CircuitOS to manage rewards directly.")
   );
   const accountActions = element("div", "twitch-actions");
@@ -1413,253 +1413,8 @@ async function deleteTwitchReward(profile, reward, button) {
   }
 }
 
-const wizardProfileFields = {
-  gameName: "wizardGameName",
-  adminName: "wizardAdminName",
-  redemptionName: "wizardRedemptionName",
-  itemSingular: "wizardItemSingular",
-  itemPlural: "wizardItemPlural",
-  collectionSingular: "wizardCollectionSingular",
-  collectionPlural: "wizardCollectionPlural",
-  currencyName: "wizardCurrencyName"
-};
-
-function blankWizardProfile() {
-  const profile = clone(defaultSystemProfile);
-  Object.assign(profile, {
-    gameName: "My Collection Game",
-    adminName: "My Collection Control",
-    brandKicker: "CIRCUITOS",
-    redemptionName: "Collect an Item",
-    itemSingular: "item",
-    itemPlural: "items",
-    collectionSingular: "collection",
-    collectionPlural: "collections",
-    currencyName: "Scrap"
-  });
-  profile.commands = {
-    inventory: "inventory",
-    missing: "missing",
-    duplicates: "duplicates",
-    leaderboard: "leaderboard",
-    balance: "balance",
-    collection: "collection",
-    salvage: "salvage",
-    badges: "badges",
-    gift: "gift"
-  };
-  return profile;
-}
-
-function wizardSetError(message = "") {
-  const error = document.getElementById("wizardError");
-  error.hidden = !message;
-  error.textContent = message;
-}
-
-function applyWizardProfile(profile) {
-  for (const [field, id] of Object.entries(wizardProfileFields)) {
-    document.getElementById(id).value = profile[field] || "";
-  }
-  document.getElementById("wizardAccent").value = profile.colors?.accent || "#ff1a24";
-}
-
-function selectWizardPreset(preset) {
-  wizardPreset = preset;
-  document.querySelectorAll("[data-wizard-preset]").forEach(button => {
-    button.classList.toggle("active", button.dataset.wizardPreset === preset);
-  });
-  applyWizardProfile(preset === "circuit" ? clone(defaultSystemProfile) : blankWizardProfile());
-  updateWizardCollectionStep();
-  wizardSetError();
-}
-
-function updateWizardCollectionStep() {
-  const blank = wizardPreset === "blank";
-  document.getElementById("wizardBlankCollection").hidden = !blank;
-  document.getElementById("wizardStarterSummary").hidden = blank;
-  document.getElementById("wizardCollectionHeading").textContent = blank ? "Create the first collection" : "Review the included starter catalog";
-  document.getElementById("wizardCollectionHelp").textContent = blank
-    ? "Just type your starter items — one per line."
-    : "Circuit Components can be renamed, expanded, or replaced after setup.";
-  if (!blank) renderWizardStarterSummary();
-}
-
-function renderWizardStarterSummary() {
-  const container = document.getElementById("wizardStarterSummary");
-  container.innerHTML = "";
-  const values = Object.values(firstRunStarterConfiguration?.components?.collections || {});
-  const partCount = values.reduce((sum, value) => sum + (value.parts?.length || 0), 0);
-  for (const [label, value] of [["Collections", values.length], ["Components", partCount], ["Starting profile", "Circuit Components"]]) {
-    const card = element("div", "wizard-summary-card");
-    card.append(element("span", "", label), element("strong", "", String(value)));
-    container.append(card);
-  }
-}
-
-function setWizardStep(step) {
-  wizardStep = Math.max(1, Math.min(4, step));
-  document.querySelectorAll("[data-wizard-step]").forEach(section => {
-    section.hidden = Number(section.dataset.wizardStep) !== wizardStep;
-  });
-  document.querySelectorAll("[data-wizard-progress]").forEach(progress => {
-    const value = Number(progress.dataset.wizardProgress);
-    progress.classList.toggle("active", value === wizardStep);
-    progress.classList.toggle("complete", value < wizardStep);
-  });
-  document.getElementById("wizardBackButton").hidden = wizardStep === 1;
-  document.getElementById("wizardNextButton").hidden = wizardStep === 4;
-  document.getElementById("wizardCompleteButton").hidden = wizardStep !== 4;
-  wizardSetError();
-  if (wizardStep === 3) updateWizardCollectionStep();
-  if (wizardStep === 4) renderWizardReview();
-}
-
 function wizardSlug(value, fallback) {
   return String(value || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || fallback;
-}
-
-function wizardItemNames() {
-  return document.getElementById("wizardItems").value.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
-}
-
-function validateWizardStep() {
-  if (wizardStep === 2) {
-    for (const id of Object.values(wizardProfileFields)) {
-      if (!document.getElementById(id).value.trim()) {
-        const input = document.getElementById(id);
-        const details = input.closest("details");
-        if (details) details.open = true;
-        input.focus();
-        return `Enter ${input.closest("label")?.querySelector("span")?.textContent || "the missing identity field"} before continuing.`;
-      }
-    }
-  }
-  if (wizardStep === 3 && wizardPreset === "blank") {
-    if (!document.getElementById("wizardCollectionName").value.trim()) return "Enter a name for the first collection.";
-    if (!wizardItemNames().length) return "Enter at least one starter item.";
-  }
-  return "";
-}
-
-function buildWizardProfile() {
-  const profile = wizardPreset === "circuit" ? clone(defaultSystemProfile) : blankWizardProfile();
-  for (const [field, id] of Object.entries(wizardProfileFields)) profile[field] = document.getElementById(id).value.trim();
-  const accent = document.getElementById("wizardAccent").value;
-  profile.theme = DEFAULT_THEME;
-  profile.accent = accent;
-  if (profile.colors) profile.colors.accent = accent;
-  return profile;
-}
-
-function buildWizardConfiguration() {
-  if (wizardPreset === "circuit") return clone(firstRunStarterConfiguration);
-  const displayName = document.getElementById("wizardCollectionName").value.trim();
-  const collectionKey = wizardSlug(displayName, "starter_collection");
-  const usedIds = new Set();
-  const parts = wizardItemNames().map((name, index) => {
-    const base = `${collectionKey}_${wizardSlug(name, `item_${index + 1}`)}`;
-    let id = base;
-    let suffix = 2;
-    while (usedIds.has(id)) id = `${base}_${suffix++}`;
-    usedIds.add(id);
-    return { id, name };
-  });
-  return {
-    components: {
-      collections: {
-        [collectionKey]: { displayName, type: "permanent", weight: 100, salvageValue: 1, parts }
-      }
-    },
-    boost: { enabled: false, displayName: "Featured Boost", collectionMultipliers: {} }
-  };
-}
-
-function renderWizardReview() {
-  const profile = buildWizardProfile();
-  const configuration = buildWizardConfiguration();
-  const collectionValues = Object.values(configuration.components.collections);
-  const partCount = collectionValues.reduce((sum, value) => sum + value.parts.length, 0);
-  const review = document.getElementById("wizardReview");
-  review.innerHTML = "";
-  const rows = [
-    ["Game", profile.gameName],
-    ["Starting point", wizardPreset === "blank" ? "Blank collection" : "Circuit Components"],
-    [profile.collectionPlural, collectionValues.length],
-    [profile.itemPlural, partCount],
-    ["Currency", profile.currencyName],
-    ["Redemption", profile.redemptionName]
-  ];
-  for (const [label, value] of rows) {
-    const item = element("div", "wizard-review-item");
-    item.append(element("span", "", String(label)), element("strong", "", String(value)));
-    review.append(item);
-  }
-}
-
-function initializeFirstRunWizard() {
-  if (!wizardInitialized) {
-    wizardInitialized = true;
-    selectWizardPreset("blank");
-    setWizardStep(1);
-  }
-  const overlay = document.getElementById("firstRunWizard");
-  overlay.hidden = false;
-  const appShell = document.querySelector(".app-shell");
-  appShell.inert = true;
-  appShell.setAttribute("aria-hidden", "true");
-}
-
-function closeFirstRunWizard() {
-  document.getElementById("firstRunWizard").hidden = true;
-  const appShell = document.querySelector(".app-shell");
-  appShell.inert = false;
-  appShell.removeAttribute("aria-hidden");
-}
-
-function saveStreamSetupGuidePreference() {
-  try {
-    localStorage.setItem("circuitos.streamSetupGuideOpen", document.getElementById("streamSetupGuide").open ? "1" : "0");
-  } catch { /* The guide still works when local storage is unavailable. */ }
-}
-
-function initializeStreamSetupGuide() {
-  const guide = document.getElementById("streamSetupGuide");
-  try {
-    guide.open = localStorage.getItem("circuitos.streamSetupGuideOpen") === "1";
-  } catch { guide.open = false; }
-  guide.addEventListener("toggle", saveStreamSetupGuidePreference);
-}
-
-function openStreamSetupGuide() {
-  document.getElementById("streamSetupGuide").open = true;
-  saveStreamSetupGuidePreference();
-}
-
-async function completeFirstRun() {
-  const button = document.getElementById("wizardCompleteButton");
-  button.disabled = true;
-  button.textContent = "Creating...";
-  wizardSetError();
-  try {
-    const response = await fetch("/api/first-run", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ profile: buildWizardProfile(), configuration: buildWizardConfiguration() })
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error((result.errors || ["First-run setup failed."]).join(" "));
-    closeFirstRunWizard();
-    await loadConfiguration(true);
-    openStreamSetupGuide();
-    switchView("overview");
-    showNotice("Game created! Follow Get ready to stream to connect Twitch and check your first reveal.", "success");
-  } catch (error) {
-    wizardSetError(error.message);
-  } finally {
-    button.disabled = false;
-    button.textContent = "Create Game";
-  }
 }
 
 function normalizeModel(payload) {
@@ -2642,7 +2397,10 @@ function renderOverview() {
       type: "warning"
     });
   }
-  if (!actions.length) actions.push({ title: "Catalog checks passed", message: "Catalog fields, event windows, and active weights look healthy. Twitch connection and OBS setup are checked separately.", type: "good" });
+  document.getElementById("actionPanel").hidden = !actions.length;
+  const itemCount = collections.reduce((sum, collection) => sum + collection.value.parts.length, 0);
+  const countOf = (count, one, many) => `${count.toLocaleString()} ${count === 1 ? one : many}`;
+  document.getElementById("homeItemCount").textContent = `${countOf(itemCount, systemProfile.itemSingular, systemProfile.itemPlural)} in ${countOf(collections.length, systemProfile.collectionSingular, systemProfile.collectionPlural)}`;
   for (const action of actions.slice(0, 6)) {
     const item = element("div", `action-item ${action.type}`.trim());
     item.append(element("strong", "", action.title), document.createTextNode(action.message));
@@ -3238,6 +2996,9 @@ function renderRoleAwards() {
   const badge = document.getElementById("roleNavBadge");
   badge.hidden = !(summary.pending > 0);
   badge.textContent = summary.pending || "";
+  const sectionBadge = document.getElementById("viewersNavBadge");
+  sectionBadge.hidden = badge.hidden;
+  sectionBadge.textContent = badge.textContent;
   document.getElementById("pendingRoleCount").textContent = `${summary.pending || 0} PENDING`;
 
   renderRoleAwardList("pendingRoleAwards", (roleAwards.awards || []).filter(award => !award.assigned), false);
@@ -5460,27 +5221,33 @@ async function saveOverlayConfig() {
 }
 
 function switchView(view) {
-  const navButton = document.querySelector(`.nav-button[data-view="${view}"]`);
-  if (navButton) {
-    const parentGroup = navButton.closest("details.nav-group");
-    if (parentGroup) parentGroup.open = true;
-  }
+  const tab = document.querySelector(`.section-tab[data-view="${view}"]`);
+  const section = tab?.closest("[data-section-tabs]").dataset.sectionTabs || "home";
+  const mark = (node, current) => {
+    node.classList.toggle("active", current);
+    if (current) node.setAttribute("aria-current", "page"); else node.removeAttribute("aria-current");
+  };
   document.querySelectorAll(".view").forEach(node => node.classList.toggle("active", node.id === `${view}View`));
-  document.querySelectorAll(".nav-button").forEach(node => node.classList.toggle("active", node.dataset.view === view));
+  document.querySelectorAll(".nav-button").forEach(node => mark(node, node.dataset.section === section));
+  document.querySelectorAll("[data-section-tabs]").forEach(node => { node.hidden = node.dataset.sectionTabs !== section; });
+  document.querySelectorAll(".section-tab").forEach(node => mark(node, node === tab));
   document.getElementById("viewTitle").textContent = getViewTitle(view);
   renderViewOnDemand(view);
   updateTopbarSave();
   window.scrollTo({ top: 0 });
 }
 
-document.querySelectorAll(".nav-button").forEach(button => button.addEventListener("click", () => switchView(button.dataset.view)));
+// A menu item opens the first page of its section; the rest are tabs above the page.
+document.querySelectorAll(".nav-button").forEach(button => button.addEventListener("click", () =>
+  switchView(document.querySelector(`[data-section-tabs="${button.dataset.section}"] .section-tab`)?.dataset.view || "overview")));
+document.querySelectorAll(".section-tab").forEach(button => button.addEventListener("click", () => switchView(button.dataset.view)));
 document.querySelectorAll("[data-jump-view]").forEach(target => target.addEventListener("click", event => {
   const interactive = event.target.closest("input, select, textarea, button, a");
   if (interactive && interactive !== target) return;
   switchView(target.dataset.jumpView);
 }));
 
-// Optional: let the user hide the System Check card from the Overview (persisted locally).
+// Optional: let the user hide the System Check card from Home (persisted locally).
 function applySystemCheckVisibility() {
   const hidden = localStorage.getItem("circuitos.hideSystemCheck") === "1";
   const panel = document.getElementById("systemCheckPanel");
@@ -5637,16 +5404,6 @@ document.getElementById("hideSystemCheckSetting").addEventListener("change", eve
 document.getElementById("commandTestInput").addEventListener("keydown", event => { if (event.key === "Enter") runCommandTest(); });
 document.getElementById("saveMessagesButton").addEventListener("click", saveSystemProfile);
 document.getElementById("resetAllMessagesButton").addEventListener("click", resetAllMessages);
-document.querySelectorAll("[data-wizard-preset]").forEach(button => {
-  button.addEventListener("click", () => selectWizardPreset(button.dataset.wizardPreset));
-});
-document.getElementById("wizardBackButton").addEventListener("click", () => setWizardStep(wizardStep - 1));
-document.getElementById("wizardNextButton").addEventListener("click", () => {
-  const error = validateWizardStep();
-  if (error) { wizardSetError(error); return; }
-  setWizardStep(wizardStep + 1);
-});
-document.getElementById("wizardCompleteButton").addEventListener("click", completeFirstRun);
 
 document.addEventListener("keydown", event => {
   if (event.key === "Escape" && !document.getElementById("collectionImportModal").hidden) closeCollectionImport();
@@ -5719,5 +5476,4 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
-initializeStreamSetupGuide();
 loadConfiguration(true).catch(error => showNotice(error.message, "error"));

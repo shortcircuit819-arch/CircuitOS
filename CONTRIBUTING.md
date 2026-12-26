@@ -19,7 +19,7 @@ dotnet build tools/runtime/CircuitOS.Runtime.csproj -c Release
 dotnet run --project tools/runtime.tests/CircuitOS.Runtime.SmokeTests.csproj -c Release -- data
 dotnet run --project tools/cloud.tests/CircuitOS.Cloud.Tests.csproj -c Release -- --runtime tools/runtime/bin/Release/net9.0-windows/CircuitOS.dll
 dotnet run --project tools/twitch.tests/CircuitOS.Twitch.Tests.csproj -c Release
-node --test tools/admin.tests/editor-state.test.cjs tools/admin.tests/catalog-autosave.test.cjs
+node --test tools/admin.tests/editor-state.test.cjs tools/admin.tests/catalog-autosave.test.cjs tools/admin.tests/stream-check.test.cjs tools/admin.tests/setup.test.cjs
 ```
 
 These match the checks in the [build workflow](.github/workflows/build.yml). Use disposable data for manual testing. Launch with an explicit --data path to that copy; never test against a streamer's live inventory. For UI-only changes, also verify the relevant screen manually.

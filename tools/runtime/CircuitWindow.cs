@@ -27,6 +27,20 @@ internal sealed class CircuitWindow : Form
         Shown += InitializeWebViewAsync;
     }
 
+    // Called from a request thread when a second launch finds this copy already running.
+    public void BringForward()
+    {
+        if (!IsHandleCreated || IsDisposed) return;
+        BeginInvoke(() =>
+        {
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            // Windows may refuse a background window focus; a brief TopMost still raises it.
+            TopMost = true;
+            TopMost = false;
+            Activate();
+        });
+    }
+
     private async void InitializeWebViewAsync(object? sender, EventArgs eventArgs)
     {
         try
