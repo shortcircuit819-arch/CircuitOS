@@ -305,7 +305,7 @@ internal static class Program
                     overlayFilePath = Path.Combine(overlayDataPath, "overlay", "index.html"),
                     profilesRoot = Path.Combine(_dataRoot, "profiles"),
                     runtime = ".NET",
-                    version = "1.1.0",
+                    version = "1.2.0",
                     mode = _sessionMode,
                     cloudError = _cloudError,
                     twitch = _sessionTwitch is null ? null : new { login = _sessionTwitch.Login, displayName = _sessionTwitch.DisplayName, userId = _sessionTwitch.UserId, expiresAt = _sessionTwitch.ExpiresAt },
@@ -412,6 +412,14 @@ internal static class Program
                 await SendJsonAsync(context, 200, service.GetOverlayConfig());
             else if (request.HttpMethod == "GET" && path == "/api/analytics")
                 await SendJsonAsync(context, 200, service.GetInventoryAnalytics());
+            else if (request.HttpMethod == "GET" && path == "/api/economy-assistant")
+                await SendJsonAsync(context, 200, service.GetEconomyAssistant());
+            else if (request.HttpMethod == "POST" && path == "/api/economy-assistant/settings")
+                await SendResultAsync(context, service.SaveEconomyAssistantSettings(await ReadBodyAsync(request)));
+            else if (request.HttpMethod == "POST" && path == "/api/economy-assistant/apply")
+                await SendResultAsync(context, service.ApplyEconomyAssistant(await ReadBodyAsync(request)));
+            else if (request.HttpMethod == "POST" && path == "/api/economy-assistant/undo")
+                await SendResultAsync(context, service.UndoEconomyAssistant(await ReadBodyAsync(request)));
             else if (request.HttpMethod == "GET" && path == "/api/achievements")
                 await SendJsonAsync(context, 200, service.GetAchievements());
             else if (request.HttpMethod == "POST" && path == "/api/achievements")
@@ -1550,7 +1558,6 @@ internal static class Program
         await context.Response.OutputStream.WriteAsync(body);
     }
 }
-
 
 
 

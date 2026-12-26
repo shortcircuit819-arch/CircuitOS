@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../admin/app.js'), 'utf8');
 test('creating a game opens the stream setup guide without claiming the channel is live', async () => {
   let destination, notice, guideOpened = false;
-  const context = vm.createContext({
+  const context = vm.createContext({ ...catalogContext(),
     document: { getElementById: () => ({}) },
     wizardSetError() {}, buildWizardProfile: () => ({}), buildWizardConfiguration: () => ({}),
     fetch: async () => ({ ok: true, json: async () => ({}) }),
@@ -24,7 +24,7 @@ test('creating a game opens the stream setup guide without claiming the channel 
 
 function guideContext(storage) {
   const guide = { open: false, addEventListener(type, listener) { this[type] = listener; } };
-  const context = vm.createContext({ document: { getElementById: () => guide }, localStorage: storage });
+  const context = vm.createContext({ ...catalogContext(), document: { getElementById: () => guide }, localStorage: storage });
   run(context, 'function saveStreamSetupGuidePreference(', 'async function completeFirstRun(');
   vm.runInContext('initializeStreamSetupGuide()', context);
   return { context, guide };
@@ -60,7 +60,7 @@ test('stream setup remains usable when reading or saving preferences fails', () 
 
 test('failed first-run creation leaves the setup guide preference alone', async () => {
   let error, guideOpened = false;
-  const context = vm.createContext({
+  const context = vm.createContext({ ...catalogContext(),
     document: { getElementById: () => ({}) },
     wizardSetError(message) { error = message; },
     buildWizardProfile: () => ({}), buildWizardConfiguration: () => ({}),
@@ -114,15 +114,15 @@ for (const [kind, start, end, method, modelName, dirtyName] of [
   for (const editDuringSave of [true, false]) test(`${kind} save ${editDuringSave ? 'preserves newer edits' : 'marks its submitted edits clean'}`, async () => {
     const pending = deferred();
     let persisted;
-    const context = vm.createContext({
-      document: documentStub(), saveButton: {}, dirty: false, profileDirty: false, overlayDirty: false,
+    const context = vm.createContext({ ...catalogContext(),
+      document: documentStub(), saveButton: {}, dirty: false, profileDirty: false, overlayDirty: false, catalogRevision: 'r1', economyAssistantBusy: false,
       profilesData: { activeProfileId: 'first' },
       serializeModel: () => context.model,
       fetch: async (url, options) => {
         if (options?.method === 'POST') {
           persisted = JSON.parse(options.body);
           await pending.promise;
-          return { ok: true, json: async () => ({ ok: true }) };
+          return { ok: true, json: async () => ({ ok: true, revision: 'r2' }) };
         }
         return { ok: false };
       },
@@ -138,6 +138,10 @@ for (const [kind, start, end, method, modelName, dirtyName] of [
     pending.resolve();
     await saving;
     assert.equal((persisted.config || persisted).name, 'submitted');
+    if (kind === 'catalog') {
+      assert.equal(persisted.expectedRevision, 'r1', 'Stale catalog saves need server revision protection');
+      assert.equal(context.catalogRevision, 'r2');
+    }
     assert.equal(context[dirtyName], editDuringSave);
     assert.equal(context[modelName].name, editDuringSave ? 'newer' : 'submitted');
     if (kind === 'overlay') {
@@ -148,8 +152,11 @@ for (const [kind, start, end, method, modelName, dirtyName] of [
   });
 }
 
+function catalogContext() {
+ return { catalogSaveInFlight:false, catalogSavePromise:null, catalogSaveTimer:null, catalogSaveError:'', catalogSavedSnapshot:'{}', catalogLoadGeneration:0, catalogUndoHistory:new Map(), economyCatalogStale:false, window:{clearTimeout(){}}, validateModel:()=>[], updateCatalogSaveStatus(){}, scheduleCatalogSave(){} };
+}
 function roleContext() {
-  const context = vm.createContext({
+  const context = vm.createContext({ ...catalogContext(),
     document: documentStub(), roleNamesDirty: false,
     roleAwards: { roleNames: { example: 'Original' }, awards: [] }, collections: [],
     element: () => new Element(), renderRoleAwardList() {}, renderOverview() {},
@@ -194,10 +201,10 @@ test('role save preserves a further edit made while the request is pending', asy
   assert.equal(context.roleNamesDirty, true);
 });
 
-for (const flag of ['overlayDirty', 'roleNamesDirty', 'achievementsDirty']) {
-  test(`refresh asks before discarding ${flag}`, async () => {
+for (const flag of ['overlayDirty', 'roleNamesDirty', 'achievementsDirty', 'economyAssistantDirty', 'catalogSaveInFlight']) {
+  if(flag !== 'catalogSaveInFlight') test(`refresh asks before discarding ${flag}`, async () => {
     let prompted = false;
-    const context = vm.createContext({ dirty: false, profileDirty: false, overlayDirty: false, roleNamesDirty: false, achievementsDirty: false,
+    const context = vm.createContext({ ...catalogContext(), dirty: false, profileDirty: false, overlayDirty: false, roleNamesDirty: false, achievementsDirty: false, economyAssistantDirty: false,
       window: { confirm: () => { prompted = true; return false; } }, clearNotice() {},
       fetch: () => { throw new Error('Refresh must not load after discard is declined'); }
     });
@@ -208,7 +215,7 @@ for (const flag of ['overlayDirty', 'roleNamesDirty', 'achievementsDirty']) {
   });
   test(`closing warns about ${flag}`, () => {
     let listener, prevented = false;
-    const context = vm.createContext({ dirty: false, profileDirty: false, overlayDirty: false, roleNamesDirty: false, achievementsDirty: false,
+    const context = vm.createContext({ ...catalogContext(), dirty: false, profileDirty: false, overlayDirty: false, roleNamesDirty: false, achievementsDirty: false, economyAssistantDirty: false,
       window: { addEventListener: (name, callback) => { listener = callback; } }
     });
     context[flag] = true;
@@ -219,7 +226,7 @@ for (const flag of ['overlayDirty', 'roleNamesDirty', 'achievementsDirty']) {
 }
 
 test('Rate Lab excludes empty tiers and retains equal collection odds', () => {
-  const context = vm.createContext({
+  const context = vm.createContext({ ...catalogContext(),
     collections: [
       { key: 'a', value: { parts: [{ name: 'One', tier: 'common' }], tiers: [{ id: 'common', weight: 1 }, { id: 'empty', weight: 9 }] } },
       { key: 'b', value: { parts: [{ name: 'Two' }] } }
@@ -235,7 +242,7 @@ test('Rate Lab excludes empty tiers and retains equal collection odds', () => {
 test('achievement save preserves edits made while its request is pending', async () => {
   const pending = deferred();
   let posted;
-  const context = vm.createContext({
+  const context = vm.createContext({ ...catalogContext(),
     document: documentStub(), achievementsDirty: true, achievementsSaving: false,
     achievementsData: { settings: { enabled: true, definitions: [{ id: 'first', name: 'First' }] } },
     achievementSavedIds: new Set(), profilesData: { activeProfileId: 'one' },
@@ -254,7 +261,7 @@ test('achievement save preserves edits made while its request is pending', async
 });
 
 test('achievement builder rejects duplicate IDs and invalid percent targets or rewards', () => {
-  const context = vm.createContext({});
+  const context = vm.createContext({ ...catalogContext(),});
   run(context, 'function validateAchievementSettings(', 'function updateAchievementStatus(');
   const valid = { defaultReward: 0, definitions: [{ id: 'first', name: 'First', description: '', metric: 'collectionPercent', collectionKey: 'a', threshold: 50, reward: 10 }] };
   context.settings = valid;
@@ -268,7 +275,7 @@ test('achievement builder rejects duplicate IDs and invalid percent targets or r
 
 test('profile switching waits for a pending achievement save', async () => {
   let requests = 0;
-  const context = vm.createContext({ pendingSwitchId: 'next', achievementsSaving: true, showNotice() {}, closeProfileSwitchConfirm() {}, fetch: async () => { requests++; throw new Error('Must not switch yet'); } });
+  const context = vm.createContext({ ...catalogContext(), pendingSwitchId: 'next', achievementsSaving: true, showNotice() {}, closeProfileSwitchConfirm() {}, fetch: async () => { requests++; throw new Error('Must not switch yet'); } });
   run(context, 'async function confirmProfileSwitch(', 'async function toggleProfileLive(');
   await vm.runInContext('confirmProfileSwitch()', context);
   assert.equal(requests, 0);
@@ -276,7 +283,7 @@ test('profile switching waits for a pending achievement save', async () => {
 
 test('achievement save cannot mark a refreshed editor clean', async () => {
   const pending = deferred();
-  const context = vm.createContext({ achievementsDirty: true, achievementsSaving: false,
+  const context = vm.createContext({ ...catalogContext(), achievementsDirty: true, achievementsSaving: false,
     achievementsData: { settings: { definitions: [{ id: 'first' }] } }, achievementSavedIds: new Set(), profilesData: { activeProfileId: 'one' },
     validateAchievementSettings: () => [], updateAchievementStatus() {}, renderAchievements() {}, showNotice() {}, refreshAchievementAnalytics: async () => {},
     fetch: async () => { await pending.promise; return { ok: true, json: async () => ({ ok: true }) }; }
@@ -293,7 +300,7 @@ test('achievement save cannot mark a refreshed editor clean', async () => {
 test('overlay achievement stack bounds visible awards and clears on the next ordinary pull', () => {
   const overlaySource = fs.readFileSync(path.join(__dirname, '../../overlays/lower-quarter/overlay.js'), 'utf8');
   const panel = new Element();
-  const context = vm.createContext({ achievementStack: panel, document: { createElement: () => new Element() } });
+  const context = vm.createContext({ ...catalogContext(), achievementStack: panel, document: { createElement: () => new Element() } });
   const first = overlaySource.indexOf('function renderAchievementStack(');
   assert(first >= 0, 'Overlay needs an achievement stack');
   vm.runInContext(overlaySource.slice(first, overlaySource.indexOf('function renderState(', first)), context);
@@ -309,7 +316,7 @@ test('overlay achievement stack bounds visible awards and clears on the next ord
 
 test('saving achievements refreshes viewer awards and rewards without clearing other editors', async () => {
   let rendered;
-  const context = vm.createContext({ achievementsDirty: true, achievementsSaving: false,
+  const context = vm.createContext({ ...catalogContext(), achievementsDirty: true, achievementsSaving: false,
     dirty: true, profileDirty: true, overlayDirty: true, roleNamesDirty: true,
     achievementsData: { settings: { definitions: [{ id: 'first' }] } }, achievementSavedIds: new Set(), profilesData: { activeProfileId: 'one' },
     analytics: { viewers: [{ id: 'viewer', scrap: 0, achievements: [] }] }, selectedViewerId: 'viewer',
@@ -330,7 +337,7 @@ test('saving achievements refreshes viewer awards and rewards without clearing o
 for (const change of ['profile', 'editor']) test(`late achievement analytics cannot replace a changed ${change}`, async () => {
   const pending = deferred();
   const original = { viewers: [{ id: 'current' }] };
-  const context = vm.createContext({ analytics: original, profilesData: { activeProfileId: 'one' }, achievementsData: { settings: {} },
+  const context = vm.createContext({ ...catalogContext(), analytics: original, profilesData: { activeProfileId: 'one' }, achievementsData: { settings: {} },
     fetch: async () => ({ ok: true, json: async () => { await pending.promise; return { viewers: [{ id: 'stale' }] }; } }),
     renderViewerInspector() { throw new Error('Must not render stale data'); }
   });
@@ -345,7 +352,7 @@ for (const change of ['profile', 'editor']) test(`late achievement analytics can
 
 test('viewer achievements start collapsed with an earned count and keep all progress available', () => {
   const detail = new Element();
-  const context = vm.createContext({ viewerAchievementsOpen: false, systemProfile: { currencyName: 'Points' },
+  const context = vm.createContext({ ...catalogContext(), viewerAchievementsOpen: false, systemProfile: { currencyName: 'Points' },
     element: (tag, className, text) => Object.assign(new Element(), { tagName: tag, className, textContent: text, open: false }),
     viewer: { achievements: [{ name: 'In progress', current: 2, target: 10 }, { name: 'Earned badge', earned: true }] }, detail
   });
@@ -366,4 +373,144 @@ test('viewer achievements start collapsed with an earned count and keep all prog
   detail.replaceChildren();
   vm.runInContext('renderViewerAchievements(viewer, detail)', context);
   assert.equal(detail.children[0].open, true, 'A live refresh keeps the inspector open');
+});
+
+test('viewer Scrap history shows signed changes, reasons and balances as plain text', () => {
+  const detail = new Element();
+  const context = vm.createContext({ viewerScrapHistoryOpen: false, systemProfile: { currencyName: 'Points' },
+    element: (tag, className, text) => Object.assign(new Element(), { tagName: tag, className, textContent: text, open: false }),
+    detail, viewer: { scrapHistory: [
+      { atUtc: '2026-12-26T12:02:00Z', amount: -4, reason: 'gift-sent', balance: 8, detail: '<img src=x onerror=alert(1)>' },
+      { atUtc: '2026-12-26T12:01:00Z', amount: 5, reason: 'salvage', balance: 12 },
+      { atUtc: 'broken', amount: 0, reason: 'opening', balance: 7 }
+    ] }
+  });
+  run(context, 'function scrapReasonLabel(', 'function renderViewerDetail(');
+  run(context, 'function formatRoleDate(', 'function renderRoleAwards(');
+  vm.runInContext('renderViewerScrapHistory(viewer, detail)', context);
+  const section = detail.children[0];
+  assert.equal(section.open, false);
+  assert.equal(section.children[0].textContent, 'Points history · 3 recent');
+  const rows = section.children.filter(node => node.className === 'viewer-scrap-entry')
+    .map(row => [row.children[0].children[0].textContent, row.children[1].textContent, row.children[2].textContent]);
+  assert.deepEqual(rows, [['Gift sent', '-4', 'Balance 8'], ['Salvaged duplicates', '+5', 'Balance 12'], ['Balance when history began', '', 'Balance 7']]);
+  const entries = section.children.filter(node => node.className === 'viewer-scrap-entry');
+  assert.equal(entries[0].children[0].children[1].textContent, '<img src=x onerror=alert(1)>', 'Details must stay text, not markup');
+  assert.equal(entries[2].children[0].children[1].textContent, 'Date unavailable');
+  section.open = true;
+  section.listeners.toggle();
+  detail.replaceChildren();
+  context.viewer.scrapHistory = [];
+  vm.runInContext('renderViewerScrapHistory(viewer, detail)', context);
+  assert.equal(detail.children[0].open, true, 'A live refresh keeps the section open');
+  assert.match(detail.children[0].children.at(-1).textContent, /No Points changes recorded yet/);
+});
+
+for (const edited of [false, true]) test(`assistant catalog refresh ${edited ? 'preserves edits made during the request' : 'adopts saved weights without clearing other dirty editors'}`, async () => {
+  const pending = deferred();
+  let adopted;
+  const context = vm.createContext({ ...catalogContext(), profilesData: { activeProfileId: 'one' }, dirty: false, profileDirty: true, overlayDirty: true,
+    catalogRevision: 'old', economyCatalogStale: false, model: { value: 1 },
+    serializeModel: () => context.model,
+    fetch: async () => { await pending.promise; return { ok: true, json: async () => ({ revision: 'new', components: { value: 2 } }) }; },
+    normalizeModel: payload => { adopted = payload.components.value; }, renderOverview() {}, renderEconomy() {},
+  });
+  run(context, 'async function reloadEconomyCatalog(', 'function renderEconomyAssistant(');
+  const refreshing = vm.runInContext('reloadEconomyCatalog("one", JSON.stringify(model))', context);
+  if (edited) { context.model.value = 3; context.dirty = true; }
+  pending.resolve();
+  await refreshing;
+  assert.equal(adopted, edited ? undefined : 2);
+  assert.equal(context.catalogRevision, edited ? 'old' : 'new');
+  assert.equal(context.economyCatalogStale, edited);
+  assert.equal(context.profileDirty, true);
+  assert.equal(context.overlayDirty, true);
+});
+
+test('refreshing a stale assistant preview preserves unsaved target settings', async () => {
+  const draft = { goal: 'long', automatic: false, targetScrapPerDuplicate: 7 };
+  const context = vm.createContext({ ...catalogContext(), profilesData: { activeProfileId: 'one' }, economyAssistantBusy: false, economyAssistantDirty: true,
+    economyAssistantDraft: draft, economyAssistantData: { previewToken: 'old' }, dirty: false,
+    serializeModel: () => ({}), renderEconomyAssistant() {}, reloadEconomyCatalog: async () => {}, showNotice() {},
+    fetch: async () => ({ ok: true, json: async () => ({ profileId: 'one', previewToken: 'fresh', settings: { goal: 'balanced', automatic: false, targetScrapPerDuplicate: 2 } }) })
+  });
+  run(context, 'async function loadEconomyAssistant(', 'async function runEconomyAssistant(');
+  await vm.runInContext('loadEconomyAssistant()', context);
+  assert.equal(context.economyAssistantData.previewToken, 'fresh');
+  assert.equal(context.economyAssistantDraft, draft);
+  assert.equal(context.economyAssistantDirty, true);
+});
+
+test('stale assistant apply is reported without adopting catalog or clearing editors', async () => {
+  let notice;
+  const context = vm.createContext({ ...catalogContext(), profilesData: { activeProfileId: 'one' }, economyAssistantBusy: false, economyAssistantDirty: false, economyCatalogStale: false,
+    economyAssistantDraft: { goal: 'balanced', automatic: false, targetScrapPerDuplicate: 2 }, economyAssistantData: { previewToken: 'old' }, dirty: false, profileDirty: true,
+    serializeModel: () => ({}), renderEconomyAssistant() {}, reloadEconomyCatalog: () => { throw new Error('Must not reload after rejected apply'); }, showNotice: text => { notice = text; },
+    fetch: async () => ({ ok: false, status: 409, json: async () => ({ errors: ['Stale preview'] }) })
+  });
+  run(context, 'async function runEconomyAssistant(', 'function renderEconomy(');
+  await vm.runInContext('runEconomyAssistant("apply")', context);
+  assert.match(notice, /changed since this preview/);
+  assert.equal(context.economyAssistantData.previewToken, 'old');
+  assert.equal(context.profileDirty, true);
+});
+
+test('catalog save cannot acknowledge a switched profile during its pending POST', async () => {
+  const pending = deferred();
+  const posted = deferred();
+  const context = vm.createContext({ ...catalogContext(), profilesData: { activeProfileId: 'one' }, economyAssistantBusy: false, catalogRevision: 'old', saveButton: {}, dirty: true,
+    serializeModel: () => ({ identicalCatalog: true }), updateTopbarSave() {}, renderAll() { throw new Error('Must not render old profile'); }, markClean: () => { context.dirty = false; },
+    fetch: async (_, options) => {
+      assert.equal(options?.method, 'POST'); posted.resolve(); await pending.promise; return { ok: true, json: async () => ({ ok: true, revision: 'saved' }) };
+    }
+  });
+  run(context, 'async function _saveCatalogData(', 'async function saveConfiguration(');
+  const saving = vm.runInContext('_saveCatalogData()', context);
+  await posted.promise;
+  context.profilesData.activeProfileId = 'two';
+  const current = context.analytics = { newProfile: true };
+  pending.resolve();
+  await saving;
+  assert.equal(context.analytics, current);
+  assert.equal(context.catalogRevision, 'old');
+  assert.equal(context.catalogUndoHistory.size, 0);
+  assert.equal(context.dirty, true);
+});
+
+test('failed catalog refresh after an assistant change keeps its old revision blocked', async () => {
+  const context = vm.createContext({ ...catalogContext(), profilesData: { activeProfileId: 'one' }, catalogRevision: 'old', economyCatalogStale: false,
+    fetch: async () => ({ ok: false }),
+  });
+  run(context, 'async function reloadEconomyCatalog(', 'function renderEconomyAssistant(');
+  await assert.rejects(vm.runInContext('reloadEconomyCatalog("one", "{}")', context), /could not refresh/);
+  assert.equal(context.catalogRevision, 'old');
+  assert.equal(context.economyCatalogStale, true);
+});
+
+test('assistant keeps suggestion details collapsed and summarizes estimates outside the table', () => {
+  const document = documentStub();
+  const context = vm.createContext({ ...catalogContext(), document, systemProfile: { currencyName: 'Scrap' }, economyAssistantBusy: false, economyAssistantDirty: false, economyCatalogStale: false, dirty: false,
+    economyAssistantDraft: { goal: 'balanced', automatic: false, targetScrapPerDuplicate: 5 },
+    economyAssistantData: { settings: { automatic: false }, status: 'Ready', summary: { currentScrapPerDuplicate: 2.5, estimatedDuplicateChance: 0.25 }, history: [],
+      recommendations: [{ name: 'Cards', field: 'salvageValue', before: 2, after: 3, reason: 'Target payout' }] },
+    element: (tag, className, text) => Object.assign(new Element(), { tagName: tag, className, textContent: text })
+  });
+  run(context, 'function renderEconomyAssistant(', 'async function loadEconomyAssistant(');
+  vm.runInContext('renderEconomyAssistant()', context);
+  assert.equal(document.getElementById('economyAssistantSuggestionSummary').textContent, 'Suggested adjustments · 1 change');
+  assert.equal(Boolean(document.getElementById('economyAssistantSuggestions').open), false);
+  assert.match(document.getElementById('economyAssistantEstimate').textContent, /Estimated.*2.5 Scrap.*25.0%/);
+  document.getElementById('economyAssistantSuggestions').open = true;
+  vm.runInContext('renderEconomyAssistant()', context);
+  assert.equal(document.getElementById('economyAssistantSuggestions').open, true);
+});
+
+
+test('wizard reveals and focuses an incomplete optional wording field', () => {
+  const details = { open: false }; let focused = false;
+  const input = { value: '', closest: selector => selector === 'details' ? details : { querySelector: () => ({ textContent: 'Currency name' }) }, focus() { focused = true; } };
+  const context = vm.createContext({ wizardStep: 2, wizardProfileFields: { currencyName: 'wizardCurrencyName' }, document: { getElementById: () => input } });
+  run(context, 'function validateWizardStep(', 'function buildWizardProfile(');
+  assert.match(vm.runInContext('validateWizardStep()', context), /Currency name/);
+  assert.equal(details.open, true); assert.equal(focused, true);
 });

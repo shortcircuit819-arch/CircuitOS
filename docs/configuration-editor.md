@@ -47,7 +47,7 @@ current featured boost.
 
 The Collection Importer supports names-only lists and CSV files (`id,name` with
 an optional `tier` column). It can create a permanent collection or append to an
-existing one, and it never saves automatically. See
+existing one. Reviewing the import does not save; applying it joins the normal catalog autosave flow. See
 `docs/collection-importer.md` for formats and preview rules.
 
 Large catalogs are rendered on demand. Collection item inputs are created only
@@ -59,6 +59,37 @@ The Rate Lab uses the values currently shown in the editor, including unsaved
 changes. Simulations are limited to 100,000 redeems and never read or modify a
 viewer inventory. When a collection defines rarity tiers, both the breakdown
 panel and the simulation weight items by their tier.
+
+## Economy Assistant
+
+The 1.2 development build adds guided collecting-rate and Scrap payout tuning to **Economy**.
+Preview suggestions, choose an explicit payout target, and optionally enable gradual automatic
+balancing. See the [Economy Assistant guide](economy-assistant.md) for observation limits,
+existing-duplicate payout behavior, and safe undo.
+
+## Catalog autosave
+
+In 1.2, Overview rate controls, Collections, Events, Featured Boost and Rate Lab share
+catalog autosave. Valid edits save after a short pause. The catalog status distinguishes
+waiting, saving, saved and changes that need attention. Blank or invalid fields stay in
+the editor without replacing the last valid saved configuration.
+
+Use **Undo** to restore a recent acknowledged catalog change from this app session.
+Up to ten changes are kept per profile. Undo restores catalog and boost settings only;
+viewer items, badges and earned currency are unaffected. Reloading catalog data or applying
+an assistant adjustment clears incompatible undo history. Existing backups provide recovery
+beyond the current session. Each autosave adds one, and by default only the 30 most recent
+catalog backups are kept, so a long editing session can replace older ones. Discard unsaved catalog edits separately when an incomplete edit
+needs to be abandoned.
+
+Failed saves retain your edits and offer Retry. If another editor or automatic balancing
+changed the saved catalog, CircuitOS stops rather than overwriting it. A contextual reload
+can adopt saved catalog values after confirmation; other pages' unsaved settings are preserved.
+
+The four global Import, Export, Refresh and Save buttons are removed. Game Profile,
+Appearance, Messages, Overlay and Achievements keep their own save actions. Operational
+viewer information continues refreshing automatically. Module/pack import and collection
+sharing remain available in their relevant screens.
 
 ## Achievements
 
@@ -129,10 +160,22 @@ currency names plus the core interface colors and chat command names. Stable
 data keys remain unchanged. CircuitOS platform attribution remains fixed outside
 the editable profile.
 
-When no live profile exists, the editor opens the Game Profile screen as a
-first-run step. After saving the profile, connect your Twitch account from the
-Twitch screen to create the channel-point reward and go live. See
-`docs/installation-and-updates.md` for the complete workflow.
+For a new installation, the setup wizard lets you choose a starting catalog, name
+your game and redemption, add starter items, and review the result. Optional
+wording fields keep their defaults until you expand them. You can change those
+names later in Game Profile. New blank games use Scrap for their in-game currency;
+existing profiles retain their configured name. This currency is separate from
+the Twitch channel points viewers spend to redeem a pull.
+
+Enabling a profile for rewards does not confirm that Twitch is connected or that
+OBS is displaying the overlay. Check Twitch connection and reward setup separately,
+then verify a real redemption. The stream setup guide can be expanded when needed
+and remembers your preference. See `docs/installation-and-updates.md` for the workflow.
+
+In Overlay Editor, use the sample states to check appearance, then copy the profile's
+overlay file path into an OBS Browser Source with Local file enabled. Set the source
+to 1920 by 300. The editor preview does not verify OBS or Twitch; confirm the reveal
+in your actual scene after saving your overlay settings.
 
 ## Message Templates
 
@@ -167,9 +210,6 @@ remain non-editable for troubleshooting consistency.
   timestamped backup process.
 - Recovery creates a new backup of the outgoing live file before restoring the
   selected version.
-- Import loads configuration into the editor for review; it does not save
-  automatically.
-- Export downloads a combined configuration snapshot.
+- Catalog autosave and Undo use the existing validated, backed-up configuration write path.
 
-The editor updates the live data folder only. Use Export when a configuration
-snapshot should also be archived elsewhere or copied back into project source.
+The editor updates the selected profile data. Use profile modules or collection packs to share game configuration.

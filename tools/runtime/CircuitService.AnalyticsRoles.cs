@@ -120,6 +120,7 @@ internal sealed partial class CircuitService
             viewers.Add(new JsonObject
             {
                 ["id"] = viewerId, ["displayName"] = displayName, ["scrap"] = scrap,
+                ["scrapHistory"] = ScrapLedger.Recent(viewer),
                 ["totalUnits"] = viewerUnits, ["uniqueComponents"] = viewerUnique,
                 ["duplicateUnits"] = viewerDuplicates, ["unclaimedScrap"] = viewerUnclaimed,
                 ["completedCollections"] = viewerCompletions, ["collections"] = viewerCollections,

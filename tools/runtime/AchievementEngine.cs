@@ -69,18 +69,14 @@ internal static class AchievementEngine
         if (viewer.ContainsKey("achievementStats") && stats is null) throw new InvalidDataException("Viewer achievement statistics must be an object.");
         if (stats?.ContainsKey("lifetimePulls") == true && (!Integer(stats["lifetimePulls"], out var pulls) || pulls < 0))
             throw new InvalidDataException("Viewer lifetime pull count is invalid.");
-        var wallet = viewer["wallet"] as JsonObject;
-        if (viewer.ContainsKey("wallet") && wallet is null) throw new InvalidDataException("Viewer wallet must be an object.");
-        long balance = 0;
-        if (wallet?.ContainsKey("scrap") == true && (!Integer(wallet["scrap"], out balance) || balance < 0)) throw new InvalidDataException("Viewer Scrap balance is invalid.");
+        var balance = ScrapLedger.Balance(viewer);
         if (!Flag(settings, "enabled")) return earned;
         var candidates = GetProgress(catalog, viewer, settings).OfType<JsonObject>()
             .Where(row => !Flag(row, "earned", false) && Number(row["current"]) >= Number(row["target"]))
             .ToList();
         if (candidates.Count == 0) return earned;
         // Preflight the entire reward batch before mutating anything, including silent backfill.
-        long total = 0;
-        checked { foreach (var row in candidates) total += Number(row["reward"]); balance += total; }
+        checked { foreach (var row in candidates) balance += Number(row["reward"]); }
         var timestamp = now.UtcDateTime.ToString("O", CultureInfo.InvariantCulture);
         var awards = existing ?? new JsonObject();
         foreach (var row in candidates)
@@ -95,11 +91,8 @@ internal static class AchievementEngine
             earned.Add(record.DeepClone());
         }
         if (existing is null) viewer["achievements"] = awards;
-        if (total > 0)
-        {
-            if (wallet is null) { wallet = new JsonObject(); viewer["wallet"] = wallet; }
-            wallet["scrap"] = balance;
-        }
+        foreach (var row in candidates)
+            ScrapLedger.Record(viewer, Number(row["reward"]), ScrapLedger.Achievement, now, Text(row, "name"));
         return earned;
     }
 

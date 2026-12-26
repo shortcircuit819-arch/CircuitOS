@@ -43,6 +43,13 @@ internal static class GiftTests
         Says(f.Gift("@Bob 20 scrap"), "🎁 @Alice gave 20 Scrap to @Bob! Balance: 30.");
         Require(f.Scrap("a") == 30 && f.Scrap("b") == 25, "The amount must leave one balance and reach the other.");
         Require(f.Spy.InventoryWrites == 1, "Both balances must be saved by a single write.");
+        foreach (var (id, amount, reason, balance, detail) in new[] { ("a", -20, "gift-sent", 30, "To Bob"), ("b", 20, "gift-received", 25, "From Alice") })
+        {
+            var entry = f.Viewer(id)["scrapHistory"]!.AsArray()[^1]!.AsObject();
+            Require(JsonUtil.Long(entry, "amount") == amount && JsonUtil.String(entry, "reason") == reason
+                && JsonUtil.Long(entry, "balance") == balance && JsonUtil.String(entry, "detail") == detail,
+                "Both viewers must get a matching history entry: " + entry.ToJsonString());
+        }
         Says(f.Gift("@Bob 30 \U000E0000"), "gave 30 Scrap");
         Require(f.Scrap("a") == 0 && f.Scrap("b") == 55, "A whole balance can be given.");
         Says(f.Gift("@Carol 55", "b", "Bob"), "gave 55 Scrap");

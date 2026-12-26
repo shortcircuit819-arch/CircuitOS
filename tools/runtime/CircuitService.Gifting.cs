@@ -43,7 +43,7 @@ internal sealed partial class CircuitService
     // Both viewers are in one inventory document: re-read it under the lock, change both, write it once.
     // If anything throws, the changed copy is dropped and the saved inventory is untouched.
     // Returns null when gifting is off, so the word is ignored like any command this profile doesn't have.
-    private IReadOnlyList<string>? GiveGift(string profileId, JsonObject catalog, string viewerId, string viewerName, string argument)
+    private IReadOnlyList<string>? GiveGift(string profileId, string viewerId, string viewerName, string argument)
     {
         lock (InventoryLock(profileId))
         {
@@ -57,6 +57,7 @@ internal sealed partial class CircuitService
                 JsonUtil.String(profile, "redemptionName"), JsonUtil.String(JsonUtil.Object(profile, "commands"), "gift"),
                 field => JsonUtil.String(messages, field) is { Length: > 0 } saved ? saved : JsonUtil.String(defaults, field));
 
+            var catalog = _store.ReadProfileDataStrict(profileId, DataKeys.Catalog) ?? throw new InvalidDataException("Catalog is missing.");
             var live = _store.ReadProfileDataStrict(profileId, DataKeys.Inventory) ?? new JsonObject();
             var gift = GiftEngine.Gift(catalog, live, AchievementSettings(profile), ctx, viewerId, viewerName, argument, DateTimeOffset.UtcNow);
             if (gift.Mutated) WriteProfileData(profileId, DataKeys.Inventory, live);

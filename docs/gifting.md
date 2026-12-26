@@ -62,3 +62,6 @@ or the next free number.
 A gift uses the same inventory lock and backup as pulls and salvage. Both viewers are saved together in
 one write, so a failed save leaves both unchanged. Every gift creates an inventory backup and
 counts toward your backup retention limit.
+
+Scrap gifts appear in both viewers' [Scrap history](salvage.md#scrap-history) as **Gift sent** and
+**Gift received**, with the other viewer's name.

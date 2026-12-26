@@ -52,11 +52,14 @@ Old CircuitOS-Update-&lt;version&gt;.zip instructions belong to the legacy packa
 
 On first launch (no `system-profile.json`) the setup wizard runs once. It configures:
 
-- Game, administrator, and redemption names
-- Item, collection, and currency terminology
-- Your chat commands (inventory, missing, duplicates, leaderboard, balance, collection, salvage)
-- Your **theme and accent color** (six themes including a light one; fine-tune later in
-  **Appearance → Design Mode**)
+- A blank game or the Circuit Components starter catalog
+- Your game and redemption names, plus an accent color
+- Optional panel, item, collection, and currency wording under **Customize wording**
+- Starter items and a review before creating the game
+
+The defaults let you continue without customizing every label. Blank games use Scrap
+as their in-game currency, separate from Twitch channel points. Change wording and
+commands later in **Game Profile**, and themes in **Appearance → Design Mode**.
 
 Fresh installs intentionally omit `Data\system-profile.json` so the wizard runs. Updates never restart
 first-run setup.
@@ -65,7 +68,7 @@ first-run setup.
 
 ## Go live on Twitch
 
-After the wizard creates your game, Overview expands **Get ready to stream**. Existing installations start with the guide collapsed; click its heading to reopen it. Your expanded/collapsed choice is remembered on this installation. Follow its links to connect Twitch, mark the intended profile Live, configure its reward, and open the Overlay Editor. Preview states show sample visuals; they do not confirm Twitch or OBS connectivity.
+After the wizard creates your game, Overview expands **Get ready to stream**. Existing installations start with the guide collapsed; click its heading to reopen it. Your expanded/collapsed choice is remembered on this installation. Follow its links to connect Twitch, enable rewards for the intended profile, configure its reward, and open the Overlay Editor. Reward enablement does not mean Twitch or OBS is connected. Preview states show sample visuals; they do not confirm Twitch or OBS connectivity.
 
 Open **Twitch** and connect your account. The one-time login needs no developer account or config files.
 CircuitOS creates and manages the channel-point reward, then handles redemptions, chat commands, and

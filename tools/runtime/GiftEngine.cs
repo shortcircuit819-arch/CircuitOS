@@ -32,7 +32,7 @@ internal sealed record GiftResult(
 // therefore always moves one base copy; naming a variant is accepted and selects the base item.
 internal static class GiftEngine
 {
-    private const string WalletCurrencyKey = "scrap";
+    private const string CurrencyAlias = "scrap";
     private const int MaxVariantLabels = 2;   // PullEngine never reveals more than two on one pull
 
     private sealed record Item(string Id, string Name, IReadOnlyList<string> VariantLabels);
@@ -74,10 +74,10 @@ internal static class GiftEngine
         {
             if (!BigInteger.TryParse(requested, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var amount) || amount <= 0)
                 return Reject("giftInvalidAmount", ("currency", ctx.CurrencyName));
-            var balance = ReadBalance(sender);
+            var balance = ScrapLedger.Balance(sender);
             if (amount > balance)
                 return Reject("giftInsufficientFunds", ("currency", ctx.CurrencyName), ("balance", balance.ToString(CultureInfo.InvariantCulture)));
-            var newBalance = MoveCurrency(sender, recipient, (long)amount);
+            var newBalance = MoveCurrency(sender, recipient, (long)amount, viewerName, recipientDisplay, now);
             return new([Format(ctx.Message("giftCurrencySuccess"), ("viewer", viewerName), ("recipient", recipientDisplay),
                 ("amount", amount.ToString(CultureInfo.InvariantCulture)), ("currency", ctx.CurrencyName),
                 ("balance", newBalance.ToString(CultureInfo.InvariantCulture)))], true);
@@ -146,13 +146,12 @@ internal static class GiftEngine
     }
 
     // The only place a gift changes balances. Returns the sender's new balance.
-    private static long MoveCurrency(JsonObject sender, JsonObject recipient, long amount)
+    private static long MoveCurrency(
+        JsonObject sender, JsonObject recipient, long amount, string senderName, string recipientName, DateTimeOffset now)
     {
-        var senderBalance = checked(ReadBalance(sender) - amount);
-        var recipientBalance = checked(ReadBalance(recipient) + amount);
-        if (amount <= 0 || senderBalance < 0) throw new InvalidDataException("Gift amount is invalid.");
-        Section(sender, "wallet")[WalletCurrencyKey] = senderBalance;
-        Section(recipient, "wallet")[WalletCurrencyKey] = recipientBalance;
+        if (amount <= 0) throw new InvalidDataException("Gift amount is invalid.");
+        var senderBalance = ScrapLedger.Record(sender, -amount, "gift-sent", now, $"To {recipientName}");
+        ScrapLedger.Record(recipient, amount, "gift-received", now, $"From {senderName}");
         return senderBalance;
     }
 
@@ -163,7 +162,7 @@ internal static class GiftEngine
     {
         var parts = text.Split(' ', 2);
         if (!Regex.IsMatch(parts[0], @"^[+-]?[0-9.,]*[0-9][0-9.,]*$")) return null;
-        return parts.Length == 1 || Same(parts[1], currencyName) || Same(parts[1], WalletCurrencyKey) ? parts[0] : null;
+        return parts.Length == 1 || Same(parts[1], currencyName) || Same(parts[1], CurrencyAlias) ? parts[0] : null;
     }
 
     private static List<Item> LoadItems(JsonObject catalog)
@@ -209,13 +208,6 @@ internal static class GiftEngine
     {
         if (viewer[key] is null) viewer[key] = new JsonObject();
         return viewer[key] as JsonObject ?? throw new InvalidDataException($"Viewer {key} must be an object.");
-    }
-
-    private static long ReadBalance(JsonObject viewer)
-    {
-        if (viewer["wallet"] is null) return 0;
-        var wallet = viewer["wallet"] as JsonObject ?? throw new InvalidDataException("Viewer wallet must be an object.");
-        return ReadCount(wallet[WalletCurrencyKey], "wallet balance");
     }
 
     private static long ReadCount(JsonNode? node, string label)

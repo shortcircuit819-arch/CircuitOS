@@ -16,7 +16,10 @@
     <Compile Include="Program.cs" />
     <Compile Include="ReviewRegressionTests.cs" />
     <Compile Include="AchievementTests.cs" />
+    <Compile Include="ScrapLedgerTests.cs" />
     <Compile Include="AchievementIntegrationTests.cs" />
+    <Compile Include="EconomyAssistantTests.cs" />
+    <Compile Include="EconomyAssistantSafetyTests.cs" />
     <Compile Include="GiftTests.cs" />
     <Compile Include="..\runtime\RuntimeOptions.cs" Link="RuntimeOptions.cs" />
     <Compile Include="..\runtime\JsonUtil.cs" Link="JsonUtil.cs" />
@@ -26,6 +29,9 @@
     <Compile Include="..\runtime\PullEngine.cs" Link="PullEngine.cs" />
     <Compile Include="..\runtime\RedemptionEngine.cs" Link="RedemptionEngine.cs" />
     <Compile Include="..\runtime\AchievementEngine.cs" Link="AchievementEngine.cs" />
+    <Compile Include="..\runtime\ScrapLedger.cs" Link="ScrapLedger.cs" />
+    <Compile Include="..\runtime\EconomyAssistantEngine.cs" Link="EconomyAssistantEngine.cs" />
+    <Compile Include="..\runtime\CircuitService.EconomyAssistant.cs" Link="CircuitService.EconomyAssistant.cs" />
     <Compile Include="..\runtime\CircuitService.Achievements.cs" Link="CircuitService.Achievements.cs" />
     <Compile Include="..\runtime\CommandEngine.cs" Link="CommandEngine.cs" />
     <Compile Include="..\runtime\GiftEngine.cs" Link="GiftEngine.cs" />
