@@ -196,6 +196,13 @@ internal static class Program
         }
     }
 
+    // The selected profile's own folder. The startup folder stops being right after a profile switch.
+    private static string CurrentOverlayDataPath(CircuitService service, string startupPath)
+    {
+        var folder = Path.Combine(_dataRoot, "profiles", service.Store.ActiveProfileId);
+        return Directory.Exists(folder) ? folder : startupPath;
+    }
+
     private static int ResolvePort(int preferredPort)
     {
         var candidatePort = preferredPort > 0 ? preferredPort : 8787;
@@ -299,6 +306,7 @@ internal static class Program
                 await SendJsonAsync(context, 403, new { ok = false, errors = new[] { "Forbidden origin." } });
                 return;
             }
+            overlayDataPath = CurrentOverlayDataPath(service, overlayDataPath);
             var path = request.Url?.AbsolutePath ?? "/";
             if (request.HttpMethod == "GET" && path == "/api/health")
                 await SendJsonAsync(context, 200, new
@@ -469,7 +477,7 @@ internal static class Program
                 await SendResultAsync(context, profileResult);
                 if (profileResult.Status == 200)
                 {
-                    PublishOverlayStaticsForLiveProfiles(overlayPath, overlayDataPath, service.Store);
+                    PublishOverlayStaticsForLiveProfiles(overlayPath, CurrentOverlayDataPath(service, overlayDataPath), service.Store);
                     RefreshNativeTwitch(service, cancel);
                 }
             }
