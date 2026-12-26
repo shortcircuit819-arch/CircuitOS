@@ -57,6 +57,22 @@ Test("Failed snapshot prevents inventory overwrite", () =>
     }
     finally { server.RejectBackupWrites = false; }
 });
+Test("Scrap history is stored and backed up with its balance", () =>
+{
+    server.Rows.Add(FakeTables.Row("mine", "default", DataKeys.Inventory, "{\"viewer\":{\"wallet\":{\"scrap\":7}}}"));
+    var inventory = store.ReadProfileDataStrict("default", DataKeys.Inventory)!;
+    for (var i = 0; i < 2; i++)
+    {
+        ScrapLedger.Record((JsonObject)inventory["viewer"]!, 5, ScrapLedger.Salvage, DateTimeOffset.UtcNow, "Zoë 🎁");
+        store.WriteProfileData("default", DataKeys.Inventory, inventory);
+        var saved = store.ReadProfileDataStrict("default", DataKeys.Inventory)!;
+        Check(JsonNode.DeepEquals(saved, inventory), "Balance or history changed in storage");
+        inventory = saved;
+    }
+    Check(inventory["viewer"]!["scrapHistory"]!.AsArray().Count == 3, "Opening entry and two changes expected");
+    var backup = store.ReadBackupJson(store.ListBackups().Single().FileName)["viewer"]!;
+    Check(backup["wallet"]!["scrap"]!.GetValue<long>() == 12 && backup["scrapHistory"]!.AsArray().Count == 2, "Backup balance and history disagree");
+});
 var runtimeIndex = Array.IndexOf(args, "--runtime");
 if (runtimeIndex >= 0)
 {

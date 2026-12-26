@@ -74,6 +74,7 @@ internal sealed partial class CircuitService
             {
                 if (pair.Value is not JsonObject viewer) throw new InvalidDataException($"Viewer '{pair.Key}' must be an object.");
                 EnsureAchievementStats(viewer, now);
+                ScrapLedger.SyncHistory(viewer, now);
                 awarded += AchievementEngine.Evaluate(catalog, viewer, settings, now, true).Count;
             }
             if (before != inventory.ToJsonString()) WriteProfileData(profileId, DataKeys.Inventory, inventory);

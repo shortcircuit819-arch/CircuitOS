@@ -303,17 +303,14 @@ internal static class CommandEngine
                 FormatMessage(ctx.NothingToSalvageTemplate, "viewer", viewerName, "selection", SelectionLabel(selected, normalized)),
                 false, 0, 0, 0);
 
-        var wallet = viewer["wallet"] as JsonObject;
-        if (wallet is null) { wallet = new JsonObject(); viewer["wallet"] = wallet; }
-        var current = TryGetLong(wallet[WalletCurrencyKey], out var existing) ? existing : 0L;
-        if (current < 0) throw new InvalidDataException("Wallet balance is invalid.");
-        var newBalance = checked(current + earned);
-        wallet[WalletCurrencyKey] = newBalance;
+        var itemWord = consumed == 1 ? ctx.ItemSingular : ctx.ItemPlural;
+        var newBalance = ScrapLedger.Record(viewer, earned, ScrapLedger.Salvage, DateTimeOffset.UtcNow,
+            $"{consumed} extra {itemWord} from {SelectionLabel(selected, normalized)}");
 
         var message = FormatMessage(ctx.SalvageSuccessTemplate,
             "viewer", viewerName,
             "count", consumed.ToString(),
-            "itemWord", consumed == 1 ? ctx.ItemSingular : ctx.ItemPlural,
+            "itemWord", itemWord,
             "earned", earned.ToString(),
             "currency", ctx.CurrencyName,
             "balance", newBalance.ToString());
