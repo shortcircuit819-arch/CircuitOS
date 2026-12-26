@@ -1,8 +1,8 @@
 # 1.1 and 1.2 releases
 
 Version 1.1.0 (achievements) was published on September 20, 2026. Version 1.2.0
-(Economy Assistant) is not published. Merging its source does not publish it: a release
-needs separate approval and the checklist in [versioning](versioning.md).
+(Economy Assistant, gifting and Scrap history) was published on December 26, 2026. Merging
+source does not publish it: a release needs separate approval and the checklist in [versioning](versioning.md).
 
 - `release/1.1` takes maintenance fixes only. Carry them forward to 1.2; do not backport
   Economy Assistant features.

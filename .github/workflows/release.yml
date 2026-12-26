@@ -1,0 +1,91 @@
+# Publishes a build that already passed on main. Nothing is rebuilt: the files released are the exact files
+# the Build workflow tested. Runs only when someone starts it by hand.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Id of the successful Build run on main to publish
+        required: true
+      version:
+        description: Version to publish, such as 1.2.0
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency: release
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  RUN_ID: ${{ inputs.run_id }}
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check the chosen build
+        id: build
+        run: |
+          if ($env:VERSION -notmatch '^\d+\.\d+\.\d+$') { throw "Version must look like 1.2.0." }
+          if ($env:RUN_ID -notmatch '^\d+$') { throw "Run id must be a number." }
+          $run = gh api "repos/$env:GH_REPO/actions/runs/$env:RUN_ID" | ConvertFrom-Json
+          if ($run.path -notlike ".github/workflows/build.yml*" -or $run.event -ne "push" -or $run.head_branch -ne "main" -or $run.conclusion -ne "success") {
+            throw "Run $env:RUN_ID is not a successful Build of main."
+          }
+          gh release view "v$env:VERSION" *> $null
+          if ($LASTEXITCODE -eq 0) { throw "v$env:VERSION is already released." }
+          $global:LASTEXITCODE = 0
+          "sha=$($run.head_sha)" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.build.outputs.sha }}
+
+      - name: Download and check the tested files
+        run: |
+          gh run download $env:RUN_ID --name CircuitOS-velopack --dir release
+          if ($LASTEXITCODE -ne 0) { throw "The build's files could not be downloaded." }
+          $feed = Get-Content -Raw release/releases.win.json | ConvertFrom-Json
+          $full = @($feed.Assets | Where-Object { $_.Type -eq "Full" -and $_.Version -eq $env:VERSION })
+          if ($full.Count -ne 1) { throw "The update feed does not list $env:VERSION." }
+          if ((Get-FileHash "release/$($full[0].FileName)" -Algorithm SHA256).Hash -ne $full[0].SHA256) { throw "The update package does not match its feed entry." }
+          foreach ($name in "CircuitOS-win-Setup.exe", "CircuitOS-win-Portable.zip", "RELEASES") {
+            if (-not (Test-Path "release/$name")) { throw "$name is missing." }
+          }
+
+      - name: Write release notes
+        run: |
+          $notes = Get-Content -Raw "docs/patch-notes/v$env:VERSION.md"
+          $notes = $notes.Replace("](../", "](https://github.com/$env:GH_REPO/blob/v$env:VERSION/docs/")
+          $hashes = Get-ChildItem release -File | Where-Object Extension -in ".exe", ".zip", ".nupkg" | Sort-Object Name |
+            ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash)  $($_.Name)" }
+          @($notes.TrimEnd(), "", "## Downloads and updating", "",
+            "In an installed copy, use Settings → About → Check for updates. For a new installation use the Windows installer, or the portable ZIP. Windows binaries are unsigned.",
+            "", "## SHA-256", "", '```text') + $hashes + '```' | Set-Content -Encoding utf8 notes.md
+
+      - name: Publish
+        run: |
+          $title = ((Get-Content "docs/patch-notes/v$env:VERSION.md" -TotalCount 1) -replace '^#\s*', '')
+          $files = Get-ChildItem release -File | Where-Object { $_.Extension -in ".exe", ".zip", ".nupkg" -or $_.Name -in "RELEASES", "releases.win.json" } | ForEach-Object FullName
+          gh release create "v$env:VERSION" @files --target "${{ steps.build.outputs.sha }}" --title $title --notes-file notes.md --latest
+          if ($LASTEXITCODE -ne 0) { throw "Publishing failed." }
+
+  # A streamer's copy must be able to find and install what was just published.
+  verify:
+    needs: release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update the previous release from the public feed
+        shell: pwsh
+        run: |
+          $previous = gh api "repos/$env:GH_REPO/releases?per_page=10" --jq '[.[] | select(.draft or .prerelease | not) | .tag_name] | .[1]'
+          ./tools/package/Test-CircuitOSUpdate.ps1 -FromVersion $previous.TrimStart("v") -ToVersion $env:VERSION

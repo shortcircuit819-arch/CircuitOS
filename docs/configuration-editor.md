@@ -62,7 +62,7 @@ panel and the simulation weight items by their tier.
 
 ## Economy Assistant
 
-The 1.2 development build adds guided collecting-rate and Scrap payout tuning to **Economy**.
+Version 1.2 adds guided collecting-rate and Scrap payout tuning to **Economy**.
 Preview suggestions, choose an explicit payout target, and optionally enable gradual automatic
 balancing. See the [Economy Assistant guide](economy-assistant.md) for observation limits,
 existing-duplicate payout behavior, and safe undo.
