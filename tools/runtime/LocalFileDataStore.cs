@@ -101,7 +101,7 @@ internal sealed class LocalFileDataStore : ILocalDataStore
         {
             File.WriteAllText(temporary, value.ToJsonString(JsonUtil.IndentedOptions), new UTF8Encoding(false));
             ParseFile(temporary);
-            if (File.Exists(path)) File.Replace(temporary, path, backup);
+            if (File.Exists(path)) WhenFree(() => File.Replace(temporary, path, backup));
             else { File.Move(temporary, path); backup = null!; }
         }
         finally
@@ -357,7 +357,8 @@ internal sealed class LocalFileDataStore : ILocalDataStore
         if (File.Exists(path))
         {
             Directory.CreateDirectory(backupDir);
-            File.Copy(path, Path.Combine(backupDir, $"inventory_{Timestamp()}.json"), overwrite: true);
+            var snapshot = Path.Combine(backupDir, $"inventory_{Timestamp()}.json");
+            WhenFree(() => File.Copy(path, snapshot, overwrite: true));
         }
         WriteFileAtomic(path, value, keepRollingBackup: false);
         PruneInventoryBackups(backupDir);
@@ -407,9 +408,9 @@ internal sealed class LocalFileDataStore : ILocalDataStore
             File.WriteAllText(temporary, value.ToJsonString(JsonUtil.IndentedOptions), new UTF8Encoding(false));
             ParseFile(temporary); // validate the bytes on disk before swapping
             if (File.Exists(path) && keepRollingBackup)
-                File.Replace(temporary, path, path + ".bak");
+                WhenFree(() => File.Replace(temporary, path, path + ".bak"));
             else
-                File.Move(temporary, path, overwrite: true); // atomic same-volume swap (MoveFileEx)
+                WhenFree(() => File.Move(temporary, path, overwrite: true)); // atomic same-volume swap (MoveFileEx)
         }
         finally
         {
@@ -531,9 +532,30 @@ internal sealed class LocalFileDataStore : ILocalDataStore
         WriteActiveProfileId("default");
     }
 
+    // Windows refuses a file for a moment while another save swaps it or a virus scanner reads it. Without
+    // a short wait, a redemption landing in that moment is cancelled and refunded.
+    private static T WhenFree<T>(Func<T> action)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try { return action(); }
+            catch (Exception error) when (attempt < 25 && IsBusy(error)) { Thread.Sleep(40); }
+        }
+    }
+
+    private static void WhenFree(Action action) => WhenFree(() => { action(); return true; });
+
+    // ERROR_SHARING_VIOLATION and ERROR_LOCK_VIOLATION, plus what swaps report while a reader has the file
+    // open: ERROR_ACCESS_DENIED (move) and ERROR_UNABLE_TO_REMOVE_REPLACED (replace). All four leave the
+    // files as they were.
+    private static bool IsBusy(Exception error) =>
+        OperatingSystem.IsWindows()
+        && error is IOException or UnauthorizedAccessException
+        && (error.HResult & 0xFFFF) is 5 or 32 or 33 or 1175;
+
     private static JsonObject ParseFile(string path)
     {
-        var text = File.ReadAllText(path, Encoding.UTF8);
+        var text = WhenFree(() => File.ReadAllText(path, Encoding.UTF8));
         if (string.IsNullOrWhiteSpace(text)) throw new InvalidDataException($"Configuration file is empty: {path}");
         return JsonNode.Parse(text) as JsonObject
             ?? throw new InvalidDataException($"Configuration file needs a top-level JSON object: {path}");

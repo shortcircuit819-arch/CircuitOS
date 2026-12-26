@@ -6,5 +6,5 @@ This is not a guarantee that the app has no defects.
 Track new reproducible issues with the affected version, steps, expected/actual
 behavior, and resolution. Use docs/patch-notes for fixed release bugs.
 
-Public release: 1.3.0 (guided setup, live checks, simpler menu). Check docs/versioning.md and the local
+Public release: 1.2.1 (guided setup, live checks, simpler menu). Check docs/versioning.md and the local
 HANDOFF.md for the selected checkout's status.

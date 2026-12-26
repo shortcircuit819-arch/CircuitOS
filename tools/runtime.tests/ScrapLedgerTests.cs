@@ -19,6 +19,7 @@ internal static class ScrapLedgerTests
         Check("Salvage on an old inventory saves balance and history in one write", SalvageCommits, failures);
         Check("Failed inventory write saves neither balance nor history", FailedWriteSavesNothing, failures);
         Check("Concurrent salvage and pulls never lose an entry", ConcurrentChanges, failures);
+        Check("A pull waits for a file that is briefly in use", BusyInventory, failures);
         Check("Backup restore returns balance and history together", BackupRestore, failures);
         Check("Restoring a backup from before history still works", OldBackupRestore, failures);
         Check("Module export and import never carry viewer history", ModulesExcludeHistory, failures);
@@ -174,6 +175,21 @@ internal static class ScrapLedgerTests
         }
         // 12 pulls and 4 starting copies across 2 items, each reduced to one copy, at 2 Scrap apiece.
         Require(running == Balance(viewer) && running == 7 + (12 + 4 - 2) * 2, "The last entry must equal the wallet and every duplicate must be paid: " + running);
+    }
+
+    private static void BusyInventory()
+    {
+        // Only Windows refuses a file that another program holds open.
+        if (!OperatingSystem.IsWindows()) return;
+        using var fixture = new Fixture();
+        foreach (var share in new[] { FileShare.None, FileShare.Read })
+        {
+            var held = new FileStream(fixture.InventoryPath, FileMode.Open, FileAccess.Read, share);
+            var release = Task.Run(async () => { await Task.Delay(300); held.Dispose(); });
+            try { fixture.Pull(); }
+            finally { release.Wait(); }
+        }
+        Require(fixture.Viewer()["components"]!.AsObject().Sum(item => item.Value!.GetValue<long>()) == 6, "Both pulls must be saved.");
     }
 
     private static void BackupRestore()
