@@ -21,6 +21,11 @@ Open **Achievements** to configure the selected profile. **Automatic collection 
 
 Percentage targets round up to whole items. In a four-item collection, the first item earns both the first-item and 25% badges. In a one-item collection, one item earns all four. Each is a separate badge, so a configured automatic reward is paid for each newly awarded milestone.
 
+The editor labels the automatic payout per milestone. For example, a reward of 10
+can pay 40 across all four automatic badges in a collection. Zero awards badges
+without adding currency. Saving can also grant eligible existing viewers their
+missing awards and the configured payouts.
+
 Duplicates do not increase unique-item progress. A saved completion record also qualifies a viewer for that collection's milestones, even if they no longer hold every item.
 
 ## Custom goals

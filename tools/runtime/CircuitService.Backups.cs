@@ -81,6 +81,8 @@ internal sealed partial class CircuitService
         }
         if (operation != "restore") return Error(["Unknown backup operation."]);
         if (errors.Count > 0) return Error(errors);
+        // Restoring tuning must not silently resume automation from an old catalog.
+        if (entry.Key == DataKeys.Catalog) content.Remove(EconomyAssistantEngine.StateKey);
         var preRestore = target.WriteAtomic(entry.Key, content, BackupLabelFromKey(entry.Key), Timestamp());
         return Ok(new JsonObject
         {

@@ -112,6 +112,8 @@ try
     TestTwitchTokenReEncryptOnLoad();
     ReviewRegressionTests.Run();
     AchievementTests.Run();
+    EconomyAssistantTests.Run();
+    EconomyAssistantSafetyTests.Run();
     AchievementIntegrationTests.Run();
     ScrapLedgerTests.Run();
 
