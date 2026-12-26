@@ -46,6 +46,16 @@ jobs:
         shell: pwsh
         run: ./tools/package/Build-CircuitOSVelopack.ps1
 
+      - name: Update the latest published release to this build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $published = (gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" --jq .tag_name).TrimStart("v")
+          $built = ([xml](Get-Content tools/runtime/CircuitOS.Runtime.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          if ([version]$built -le [version]$published) { Write-Host "Version $built is already published; there is no update to test."; exit 0 }
+          ./tools/package/Test-CircuitOSUpdate.ps1 -FromVersion $published -ToVersion $built -FeedPath dist/velopack
+
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:

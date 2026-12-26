@@ -6,6 +6,5 @@ This is not a guarantee that the app has no defects.
 Track new reproducible issues with the affected version, steps, expected/actual
 behavior, and resolution. Use docs/patch-notes for fixed release bugs.
 
-Public release: 1.1.0 (achievements). Local development: 1.2
-Economy Assistant/UI improvements. Check docs/versioning.md and the local
-HANDOFF.md for the selected checkout's status. Version 1.2 remains unpublished.
+Public release: 1.2.0 (Economy Assistant, gifting, Scrap history). Check docs/versioning.md and the local
+HANDOFF.md for the selected checkout's status.
