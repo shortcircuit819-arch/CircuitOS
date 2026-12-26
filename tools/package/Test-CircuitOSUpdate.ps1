@@ -29,7 +29,7 @@ $base = "http://127.0.0.1:$Port"
 
 function Invoke-App([string]$Path, $Body = $null, [int]$TimeoutSec = 30) {
     if ($null -eq $Body) { return Invoke-RestMethod -Uri "$base$Path" -TimeoutSec $TimeoutSec }
-    return Invoke-RestMethod -Uri "$base$Path" -Method Post -ContentType "application/json" -Body ($Body | ConvertTo-Json -Depth 5) -TimeoutSec $TimeoutSec
+    return Invoke-RestMethod -Uri "$base$Path" -Method Post -ContentType "application/json" -Body ($Body | ConvertTo-Json -Depth 50) -TimeoutSec $TimeoutSec
 }
 
 function Wait-Version([string]$Version, [int]$Seconds) {
@@ -65,6 +65,10 @@ try {
     Start-Process -FilePath $exe -ArgumentList "--data", "`"$data`"", "--port", $Port
     Wait-Version $FromVersion 60
 
+    # A new install has no game until first-run setup is finished, so finish it with the starter game.
+    $starter = Invoke-App "/api/config"
+    $systemProfile = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot "..\..\data\system-profile.json") | ConvertFrom-Json
+    $null = Invoke-App "/api/first-run" @{ configuration = @{ components = $starter.components; boost = $starter.boost }; profile = $systemProfile }
     $profileId = (Invoke-App "/api/profiles").activeProfileId
     foreach ($viewer in 1..3) {
         $null = Invoke-App "/api/runtime/action" @{ action = "redeem"; profileId = $profileId; viewerId = "test$viewer"; viewerName = "test_viewer_$viewer" }
