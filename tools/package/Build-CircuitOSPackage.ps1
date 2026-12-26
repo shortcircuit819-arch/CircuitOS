@@ -108,9 +108,13 @@ Copy-RequiredFile (Join-Path $templateRoot "OBS SETUP.txt") (Join-Path $packageR
 Copy-RequiredFile (Join-Path $templateRoot "RELEASE SECURITY.txt") (Join-Path $packageRoot "Documentation\RELEASE SECURITY.txt")
 Copy-RequiredFile (Join-Path $templateRoot "inventory.json") (Join-Path $packageRoot "Data\inventory.json")
 
-$appFiles = @("index.html", "app.js", "stream-check.js", "styles.css", "circuitos-icon.png")
+$appFiles = @("index.html", "app.js", "setup.js", "stream-check.js", "styles.css", "circuitos-icon.png")
 foreach ($file in $appFiles) {
     Copy-RequiredFile (Join-Path $projectRoot "tools\admin\$file") (Join-Path $packageRoot ("App\" + [IO.Path]::GetFileName($file)))
+}
+# The ready-made games shown during setup.
+foreach ($game in @("cozy-cafe", "fantasy-loot", "space-discoveries")) {
+    Copy-RequiredFile (Join-Path $projectRoot "examples\collections\$game.circuitcollection") (Join-Path $packageRoot "App\$game.circuitcollection")
 }
 Copy-RequiredFile $sourceExecutable (Join-Path $packageRoot "CircuitOS.exe")
 

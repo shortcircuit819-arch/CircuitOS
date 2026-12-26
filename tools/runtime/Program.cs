@@ -364,6 +364,10 @@ internal static class Program
                 await SendJsonAsync(context, 200, StreamCheck.Build(service.Store, _sessionTwitch?.Login, _twitchStatus.Read(), _overlayPresence, DateTimeOffset.UtcNow));
             else if (request.HttpMethod == "POST" && path == "/api/overlay/test")
                 await SendResultAsync(context, service.SendTestReveal());
+            else if (request.HttpMethod == "GET" && path == "/api/overlay/recent")
+                await SendJsonAsync(context, 200, service.GetRecentReveals());
+            else if (request.HttpMethod == "GET" && path == "/api/starter-games")
+                await SendJsonAsync(context, 200, ReadStarterGames(uiPath));
             else if (request.HttpMethod == "GET" && path == "/api/log")
                 await SendJsonAsync(context, 200, new { ok = true, lines = AppLog.Tail(60) });
             else if (request.HttpMethod == "POST" && path == "/api/app/focus")
@@ -522,7 +526,11 @@ internal static class Program
                 await SendResultAsync(context, service.ImportCollectionPack(JsonUtil.Object(body, "pack") ?? new JsonObject(), JsonUtil.String(body, "name")));
             }
             else if (request.HttpMethod == "POST" && path == "/api/profile")
-                await SendResultAsync(context, service.SaveSystemProfile(await ReadBodyAsync(request)));
+            {
+                var savedProfile = service.SaveSystemProfile(await ReadBodyAsync(request));
+                await SendResultAsync(context, savedProfile);
+                if (savedProfile.Status == 200) PublishOverlayConfig(overlayDataPath);
+            }
             else if (request.HttpMethod == "POST" && path == "/api/overlay-config")
             {
                 var overlayConfigResult = service.SaveOverlayConfig(await ReadBodyAsync(request));
@@ -530,7 +538,11 @@ internal static class Program
                 if (overlayConfigResult.Status == 200) PublishOverlayConfig(overlayDataPath);
             }
             else if (request.HttpMethod == "POST" && path == "/api/first-run")
-                await SendResultAsync(context, service.CompleteFirstRun(await ReadBodyAsync(request)));
+            {
+                var firstRun = service.CompleteFirstRun(await ReadBodyAsync(request));
+                if (firstRun.Status == 200) PublishOverlayConfig(overlayDataPath);
+                await SendResultAsync(context, firstRun);
+            }
             else if (request.HttpMethod == "POST" && path == "/api/backups")
                 await SendResultAsync(context, service.InvokeBackupOperation(await ReadBodyAsync(request)));
             else if (request.HttpMethod == "POST" && path == "/api/roles")
@@ -1031,6 +1043,31 @@ internal static class Program
         await context.Response.OutputStream.WriteAsync(body);
     }
 
+    private static System.Text.Json.Nodes.JsonObject OverlayLabels(System.Text.Json.Nodes.JsonObject pack)
+    {
+        var labels = new System.Text.Json.Nodes.JsonObject();
+        foreach (var (key, text) in OverlayWords.For(pack["profile"] as System.Text.Json.Nodes.JsonObject)) labels[key] = text;
+        return labels;
+    }
+
+    // The ready-made games offered during setup: the same pack files published in examples/collections.
+    // Packages carry them beside the interface files; a source checkout reads them in place.
+    private static object ReadStarterGames(string uiPath)
+    {
+        var games = new List<System.Text.Json.Nodes.JsonNode>();
+        foreach (var folder in new[] { uiPath, Path.Combine(uiPath, "..", "..", "examples", "collections") })
+        {
+            if (!Directory.Exists(folder)) continue;
+            foreach (var file in Directory.GetFiles(folder, "*.circuitcollection").Order(StringComparer.OrdinalIgnoreCase))
+            {
+                try { if (System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file)) is System.Text.Json.Nodes.JsonObject pack) { pack["overlayLabels"] = OverlayLabels(pack); games.Add(pack); } }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { }
+            }
+            if (games.Count > 0) break;
+        }
+        return new { ok = true, games };
+    }
+
     private static async Task SendStaticAsync(HttpListenerContext context, string uiPath, string path)
     {
         var files = new Dictionary<string, (string Name, string ContentType)>(StringComparer.Ordinal)
@@ -1039,6 +1076,7 @@ internal static class Program
             ["/index.html"] = ("index.html", "text/html; charset=utf-8"),
             ["/styles.css"] = ("styles.css", "text/css; charset=utf-8"),
             ["/app.js"] = ("app.js", "application/javascript; charset=utf-8"),
+            ["/setup.js"] = ("setup.js", "application/javascript; charset=utf-8"),
             ["/stream-check.js"] = ("stream-check.js", "application/javascript; charset=utf-8"),
             ["/circuitos-icon.png"] = ("circuitos-icon.png", "image/png")
         };

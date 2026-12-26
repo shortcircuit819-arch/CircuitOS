@@ -238,7 +238,11 @@ internal sealed partial class CircuitService
             [DataKeys.Profile] = newProfile
         };
         var overlayConfig = _store.TryRead(DataKeys.OverlayConfig);
-        if (overlayConfig is not null) files[DataKeys.OverlayConfig] = overlayConfig.DeepClone();
+        if (overlayConfig?.DeepClone() is JsonObject importedOverlay)
+        {
+            OverlayWords.Apply(importedOverlay, current as JsonObject, newProfile);
+            files[DataKeys.OverlayConfig] = importedOverlay;
+        }
 
         try { _store.ImportProfileData(id, files); }
         catch (Exception ex)

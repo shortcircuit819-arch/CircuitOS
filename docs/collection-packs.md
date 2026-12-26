@@ -26,6 +26,12 @@ names, currency name, redemption name).
 and **event collections** — events are tied to your channel's schedule, so they never share (and the
 Share button doesn't appear on event collections).
 
+## Ready-made games in setup
+
+The three packs in `examples/collections` are also the ready-made games offered on first launch. To add one,
+put its pack there, list it in `Build-CircuitOSPackage.ps1`, and give it colors in `setupLooks` in
+`tools/admin/setup.js`.
+
 ## Importing
 
 1. On the **Profiles** page, click **Import Module / Pack** and choose the `.circuitcollection` file.

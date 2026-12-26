@@ -42,7 +42,7 @@ Close the CircuitOS window to stop its private local server.
 - Versioned branding, terminology, and live theme configuration
 - One-click Twitch connect that creates the channel-point reward and goes live
 
-The overview calculates effective pull rates using active event windows and the
+**Stats and rates** on Home shows effective pull rates using active event windows and the
 current featured boost.
 
 The Collection Importer supports names-only lists and CSV files (`id,name` with
@@ -69,7 +69,7 @@ existing-duplicate payout behavior, and safe undo.
 
 ## Catalog autosave
 
-In 1.2, Overview rate controls, Collections, Events, Featured Boost and Rate Lab share
+In 1.2, Home rate controls, Collections, Events, Featured Boost and Rate Lab share
 catalog autosave. Valid edits save after a short pause. The catalog status distinguishes
 waiting, saving, saved and changes that need attention. Blank or invalid fields stay in
 the editor without replacing the last valid saved configuration.

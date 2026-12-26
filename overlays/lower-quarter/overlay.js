@@ -16,6 +16,7 @@ let knownReveals = null;
 let overlayRuntime = null;
 let overlayConfig = null;
 let activePreviewState = "normal";
+let previewSample = null; // setup shows one of the chosen game's own items
 
 const defaultOverlayConfig = {
   schemaVersion: 1,
@@ -153,6 +154,8 @@ function cssUrl(value) {
 
 function applyColorSet(root, accentColor, labelColor, barColor) {
   root.style.setProperty("--signal", accentColor);
+  // Glows and lines follow the accent. Plain rgb triples, because older OBS browsers lack color-mix().
+  root.style.setProperty("--signal-rgb", hexToRgb(accentColor) || "255, 24, 33");
 
   const labelRgb = hexToRgb(labelColor);
   root.style.setProperty("--label-color", labelColor);
@@ -175,6 +178,8 @@ function applyOverlayConfig(config) {
   root.style.setProperty("--bar-height", `${config.layout.barHeight}px`);
   root.style.setProperty("--navy-950", config.appearance.backgroundColor);
   root.style.setProperty("--navy-800", config.appearance.panelColor);
+  root.style.setProperty("--back-rgb", hexToRgb(config.appearance.backgroundColor) || "0, 16, 31");
+  root.style.setProperty("--panel-rgb", hexToRgb(config.appearance.panelColor) || "6, 35, 62");
   root.style.setProperty("--ink", config.appearance.textColor);
   root.style.setProperty("--muted", config.appearance.mutedColor);
   root.style.setProperty("--panel-opacity", config.appearance.backgroundOpacity);
@@ -429,11 +434,12 @@ window.addEventListener("message", event => {
   if (!event.data || !previewMode) return;
   if (event.data.type === "overlayPreviewConfig") {
     overlayConfig = normalizeOverlayConfig(event.data.config);
+    previewSample = event.data.sample || null;
     applyOverlayConfig(overlayConfig);
     if (overlayConfig.enabled === false) {
       hideTracker();
     } else {
-      renderState(makeDummyState(activePreviewState));
+      renderState({ ...makeDummyState(activePreviewState), ...previewSample });
     }
   } else if (event.data.type === "overlayPreviewState") {
     activePreviewState = event.data.state || "normal";

@@ -15,13 +15,53 @@ internal sealed partial class CircuitService
         lock (_recentReveals)
         {
             state["revealId"] = Guid.NewGuid().ToString("N");
-            if (!_recentReveals.TryGetValue(profileId, out var recent)) _recentReveals[profileId] = recent = [];
+            var recent = RecentRevealsFor(profileId);
             recent.Add((JsonObject)state.DeepClone());
             if (recent.Count > RecentReveals) recent.RemoveRange(0, recent.Count - RecentReveals);
             var file = (JsonObject)state.DeepClone();
             file["recent"] = new JsonArray(recent.Select(item => (JsonNode)item.DeepClone()).ToArray());
             _overlayStore!.WriteOverlayState(profileId, file);
         }
+    }
+
+    // Starts from what the overlay file already holds, so a restart keeps the list. Call inside the lock.
+    private List<JsonObject> RecentRevealsFor(string profileId)
+    {
+        if (_recentReveals.TryGetValue(profileId, out var recent)) return recent;
+        recent = [];
+        if (_overlayStore?.ReadOverlayState(profileId) is { } saved)
+        {
+            var list = saved["recent"] as JsonArray ?? new JsonArray(saved.DeepClone());
+            recent.AddRange(list.OfType<JsonObject>()
+                .Where(item => JsonUtil.String(item, "updatedAtUtc").Length > 0)
+                .TakeLast(RecentReveals).Select(item => (JsonObject)item.DeepClone()));
+        }
+        return _recentReveals[profileId] = recent;
+    }
+
+    // Newest first, without test reveals.
+    public JsonObject GetRecentReveals()
+    {
+        lock (_recentReveals)
+        {
+            var reveals = RecentRevealsFor(_store.ActiveProfileId)
+                .Where(item => !JsonUtil.Bool(item, "test")).Reverse().Take(8)
+                .Select(item => (JsonNode)item.DeepClone()).ToArray();
+            return new JsonObject { ["ok"] = true, ["profileId"] = _store.ActiveProfileId, ["reveals"] = new JsonArray(reveals) };
+        }
+    }
+
+    // Best effort: a game's settings must save even when its overlay settings can't be rewritten.
+    private JsonObject RewordOverlay(string profileId, JsonNode? before, JsonObject after)
+    {
+        try
+        {
+            if (_store.ReadProfileData(profileId, DataKeys.OverlayConfig)?.DeepClone() is not JsonObject config) return new JsonObject();
+            var changed = OverlayWords.Apply(config, before as JsonObject, after);
+            if (changed.Count > 0) _store.ForProfile(profileId).WriteAtomic(DataKeys.OverlayConfig, config, "overlay-config", Timestamp());
+            return changed;
+        }
+        catch { return new JsonObject(); }
     }
 
     // Puts one sample reveal on the selected profile's overlay. It uses a real item from the catalog but

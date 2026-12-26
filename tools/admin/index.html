@@ -7,97 +7,86 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div id="firstRunWizard" class="wizard-overlay" role="dialog" aria-modal="true" aria-labelledby="wizardTitle" hidden>
-    <div class="wizard-shell">
+  <div id="firstRunWizard" class="wizard-overlay" role="dialog" aria-modal="true" aria-label="Set up CircuitOS" hidden>
+    <div class="wizard-shell" tabindex="-1">
       <header class="wizard-header">
-        <img src="circuitos-icon.png" alt="" class="wizard-logo">
-        <div>
-          <div class="brand-kicker">CIRCUITOS FIRST RUN</div>
-          <h1 id="wizardTitle">Build Your Collection Game</h1>
-          <p>Start blank or use the Circuit Components starter. Then follow the stream setup guide to connect Twitch, configure your reward, and check the overlay.</p>
-        </div>
+        <div class="wizard-brand"><img src="circuitos-icon.png" alt="" class="wizard-logo"><strong>CircuitOS</strong></div>
+        <ol class="wizard-progress" aria-label="Setup steps">
+          <li class="wizard-progress-step active" data-wizard-progress="1"><span>1</span>Pick a game</li>
+          <li class="wizard-progress-step" data-wizard-progress="2"><span>2</span>Connect Twitch</li>
+          <li class="wizard-progress-step" data-wizard-progress="3"><span>3</span>Add to OBS</li>
+          <li class="wizard-progress-step" data-wizard-progress="4"><span>4</span>Test reveal</li>
+        </ol>
+        <button id="setupCloseButton" type="button" class="button secondary small" hidden>Close setup</button>
       </header>
 
-      <div class="wizard-progress" aria-label="Setup progress">
-        <div class="wizard-progress-step active" data-wizard-progress="1"><span>1</span>Starting point</div>
-        <div class="wizard-progress-step" data-wizard-progress="2"><span>2</span>Game identity</div>
-        <div class="wizard-progress-step" data-wizard-progress="3"><span>3</span>First collection</div>
-        <div class="wizard-progress-step" data-wizard-progress="4"><span>4</span>Review</div>
-      </div>
-
-      <div id="wizardError" class="notice error" hidden></div>
+      <div id="wizardError" class="notice error" role="status" hidden></div>
 
       <section class="wizard-step" data-wizard-step="1">
-        <div class="wizard-step-heading">
-          <div class="panel-kicker">STARTING POINT</div>
-          <h2>How do you want to begin?</h2>
-          <p>You can add, remove, import, and rename collections later.</p>
+        <div id="setupReady">
+          <h1>Pick a game to start with</h1>
+          <p>You can change every item, name and color later.</p>
+          <div id="setupGames" class="setup-games"></div>
+          <h2 class="setup-preview-title">What viewers will see</h2>
+          <div class="setup-preview"><iframe id="setupPreviewFrame" src="/overlay/index.html?preview=1" title="Sample reveal for this game" scrolling="no" tabindex="-1"></iframe></div>
+          <p id="setupPreviewChat" class="setup-chat"></p>
         </div>
-        <div class="wizard-choice-grid">
-          <button type="button" class="wizard-choice active" data-wizard-preset="blank">
-            <strong>Blank Collection</strong>
-            <span>One generic collection with your own starter items.</span>
-            <small>Recommended for cards, creatures, games, and original ideas.</small>
-          </button>
-          <button type="button" class="wizard-choice" data-wizard-preset="circuit">
-            <strong>Circuit Components Starter</strong>
-            <span>Use the included five-collection electronics catalog.</span>
-            <small>A complete example you can customize immediately.</small>
-          </button>
+        <div id="setupOwn" hidden>
+          <h1>Start with your own list</h1>
+          <p>Type your items, one per line. You can add rarities and more collections later.</p>
+          <div class="wizard-collection-fields">
+            <div class="setup-own-fields">
+              <label class="field"><span>Game name</span><input id="wizardGameName" maxlength="80" value="My Collection Game"></label>
+              <label class="field"><span>Twitch reward name</span><input id="wizardRedemptionName" maxlength="80" value="Collect an Item"></label>
+              <label class="field"><span>Collection name</span><input id="wizardCollectionName" maxlength="80" value="Starter Collection"></label>
+              <label class="field wizard-color-field"><span>Color</span><input id="wizardAccent" type="color" value="#ff1a24"></label>
+            </div>
+            <label class="field"><span>Items</span><textarea id="wizardItems" rows="12">Item One
+Item Two
+Item Three</textarea></label>
+          </div>
+          <details id="wizardWording" class="wizard-wording"><summary>Change the words viewers see (optional)</summary>
+            <div class="wizard-field-grid">
+              <label class="field"><span>One item is called</span><input id="wizardItemSingular" maxlength="80" value="item"></label>
+              <label class="field"><span>Several items are called</span><input id="wizardItemPlural" maxlength="80" value="items"></label>
+              <label class="field"><span>One collection is called</span><input id="wizardCollectionSingular" maxlength="80" value="collection"></label>
+              <label class="field"><span>Several collections are called</span><input id="wizardCollectionPlural" maxlength="80" value="collections"></label>
+              <label class="field"><span>Game currency</span><input id="wizardCurrencyName" maxlength="80" value="Scrap"></label>
+            </div>
+          </details>
         </div>
       </section>
 
       <section class="wizard-step" data-wizard-step="2" hidden>
-        <div class="wizard-step-heading">
-          <div class="panel-kicker">GAME IDENTITY</div>
-          <h2>Name your game</h2>
-          <p>Name the game viewers see in chat and on your overlay. Redemption name is the Twitch reward they redeem for a pull.</p>
-        </div>
-        <div class="wizard-field-grid">
-          <label class="field"><span>Game name</span><input id="wizardGameName" maxlength="80" placeholder="e.g. Card Quest"></label>
-          <label class="field"><span>Redemption name</span><input id="wizardRedemptionName" maxlength="80" placeholder="e.g. Pull a Card"></label>
-          <label class="field wizard-color-field"><span>Accent color</span><input id="wizardAccent" type="color" value="#ff1a24"></label>
-        </div>
-        <details id="wizardWording" class="wizard-wording"><summary>Customize wording (optional)</summary><p class="profile-help">Keep the defaults, or rename the items, collections, and currency viewers see. This currency belongs to your game; it is separate from Twitch channel points.</p><div class="wizard-field-grid">
-          <label class="field"><span>Panel nickname</span><input id="wizardAdminName" maxlength="80" placeholder="e.g. Card Quest Control" title="Shown in the sidebar under your game name."></label>
-          <label class="field"><span>Item singular</span><input id="wizardItemSingular" maxlength="80" placeholder="e.g. card"></label>
-          <label class="field"><span>Item plural</span><input id="wizardItemPlural" maxlength="80" placeholder="e.g. cards"></label>
-          <label class="field"><span>Collection singular</span><input id="wizardCollectionSingular" maxlength="80" placeholder="e.g. set"></label>
-          <label class="field"><span>Collection plural</span><input id="wizardCollectionPlural" maxlength="80" placeholder="e.g. sets"></label>
-          <label class="field"><span>Currency name</span><input id="wizardCurrencyName" maxlength="80" placeholder="e.g. Coins"></label>
-        </div></details>
-
+        <h1>Connect Twitch</h1>
+        <p>Sign in with the account you stream on, then turn on rewards. CircuitOS creates the channel-point reward for you. Channel points need a Twitch Affiliate or Partner channel.</p>
+        <ul class="stream-check-cards" data-setup-checks="2"></ul>
       </section>
 
       <section class="wizard-step" data-wizard-step="3" hidden>
-        <div class="wizard-step-heading">
-          <div class="panel-kicker">FIRST COLLECTION</div>
-          <h2 id="wizardCollectionHeading">Create the first collection</h2>
-          <p id="wizardCollectionHelp">Enter one starter item per line. Stable IDs are generated automatically.</p>
-        </div>
-        <div id="wizardBlankCollection" class="wizard-collection-fields">
-          <label class="field"><span>Collection name</span><input id="wizardCollectionName" maxlength="80" value="Starter Collection"></label>
-          <label class="field"><span>Starter items</span><textarea id="wizardItems" rows="9">Item One
-Item Two
-Item Three</textarea></label>
-        </div>
-        <div id="wizardStarterSummary" class="wizard-preset-summary" hidden></div>
+        <h1>Add the overlay to OBS</h1>
+        <p>This page notices when OBS opens the overlay, so you can keep it open while you work.</p>
+        <ol class="obs-setup-steps">
+          <li>In OBS, under <strong>Sources</strong>, choose <strong>+</strong>, then <strong>Browser</strong>, then <strong>OK</strong>.</li>
+          <li>Tick <strong>Local file</strong> and paste this path:
+            <div class="obs-path-row"><span id="setupObsPath" class="obs-path-code">(loading&hellip;)</span><button id="copySetupPathButton" class="button primary small" type="button">Copy path</button></div></li>
+          <li>Set the width to <strong>1920</strong> and the height to <strong>300</strong>, then choose <strong>OK</strong>.</li>
+          <li>Drag the source to the bottom of your scene. It stays invisible until there is a reveal.</li>
+        </ol>
+        <ul class="stream-check-cards" data-setup-checks="3"></ul>
       </section>
 
       <section class="wizard-step" data-wizard-step="4" hidden>
-        <div class="wizard-step-heading">
-          <div class="panel-kicker">REVIEW</div>
-          <h2>Create your game</h2>
-          <p>Review your names and starter collection. You can change these later.</p>
-        </div>
-        <div id="wizardReview" class="wizard-review"></div>
+        <h1>Send a test reveal</h1>
+        <p>Watch your OBS scene. Nobody spends points, and nothing is added to a viewer's collection.</p>
+        <div class="setup-test"><button type="button" class="button primary" data-test-reveal>Send test reveal</button><span data-test-reveal-status role="status"></span></div>
+        <ul class="stream-check-cards" data-setup-checks="4"></ul>
       </section>
 
       <footer class="wizard-footer">
-        <button id="wizardBackButton" type="button" class="button secondary" hidden>Back</button>
+        <button id="wizardBackButton" type="button" class="button secondary">Back</button>
         <div class="wizard-footer-spacer"></div>
-        <button id="wizardNextButton" type="button" class="button primary">Next</button>
-        <button id="wizardCompleteButton" type="button" class="button primary" hidden>Create Game</button>
+        <button id="wizardNextButton" type="button" class="button primary" disabled>Loading games&hellip;</button>
       </footer>
     </div>
   </div>
@@ -294,43 +283,11 @@ Item Three</textarea></label>
       </div>
 
       <nav class="nav" aria-label="Admin sections">
-        <button class="nav-button active" data-view="overview">Overview</button>
-        <details class="nav-group" id="settingsNav" open>
-          <summary>Configure</summary>
-          <div class="nav-group-items">
-            <button class="nav-button" data-view="branding">Game Profile</button>
-            <button class="nav-button" data-view="appearance">Appearance</button>
-            <button class="nav-button" data-view="overlay">Overlay Editor</button>
-            <button class="nav-button" data-view="messages">Messages</button>
-          </div>
-        </details>
-        <details class="nav-group" id="collectionsNav" open>
-          <summary>Catalog</summary>
-          <div class="nav-group-items">
-            <button class="nav-button" data-view="collections">Main Collections</button>
-            <button class="nav-button" data-view="events">Events</button>
-            <button class="nav-button" data-view="boost">Featured Boost</button>
-            <button class="nav-button" data-view="achievements">Achievements</button>
-          </div>
-        </details>
-        <details class="nav-group" id="viewersNav" open>
-          <summary>Community</summary>
-          <div class="nav-group-items">
-            <button class="nav-button" data-view="viewers">Inventory</button>
-            <button class="nav-button" data-view="roles">Discord Roles <span id="roleNavBadge" class="nav-badge" hidden></span></button>
-            <button class="nav-button" data-view="economy">Economy</button>
-            <button class="nav-button" data-view="patchnotes">Patch Notes</button>
-          </div>
-        </details>
-        <button class="nav-button" data-view="twitch">Twitch</button>
-        <details class="nav-group" id="toolsNav" open>
-          <summary>Tools</summary>
-          <div class="nav-group-items">
-            <button class="nav-button" data-view="ratelab">Rate Lab</button>
-            <button class="nav-button" data-view="backups">Backups</button>
-          </div>
-        </details>
-        <button class="nav-button" data-view="settings">Settings</button>
+        <button class="nav-button active" type="button" data-section="home" aria-current="page">Home</button>
+        <button class="nav-button" type="button" data-section="game">Game</button>
+        <button class="nav-button" type="button" data-section="viewers">Viewers <span id="viewersNavBadge" class="nav-badge" title="Discord roles waiting" hidden></span></button>
+        <button class="nav-button" type="button" data-section="stream">Stream</button>
+        <button class="nav-button" type="button" data-section="settings" id="settingsNav">Settings</button>
       </nav>
 
       <div class="sidebar-footer">
@@ -348,9 +305,35 @@ Item Three</textarea></label>
       <header class="topbar">
         <div>
           <div class="eyebrow">CIRCUITOS PLATFORM</div>
-          <h1 id="viewTitle">System Overview</h1>
+          <h1 id="viewTitle">Home</h1>
         </div>
       </header>
+
+      <nav class="section-tabs" data-section-tabs="game" aria-label="Game pages" hidden>
+        <button type="button" class="section-tab" data-view="collections">Main Collections</button>
+        <button type="button" class="section-tab" data-view="events">Events</button>
+        <button type="button" class="section-tab" data-view="boost">Featured Boost</button>
+        <button type="button" class="section-tab" data-view="achievements">Achievements</button>
+        <button type="button" class="section-tab" data-view="branding">Names &amp; Commands</button>
+        <button type="button" class="section-tab" data-view="ratelab">Rate Lab</button>
+      </nav>
+      <nav class="section-tabs" data-section-tabs="viewers" aria-label="Viewers pages" hidden>
+        <button type="button" class="section-tab" data-view="viewers">Inventory</button>
+        <button type="button" class="section-tab" data-view="economy">Economy</button>
+        <button type="button" class="section-tab" data-view="roles">Discord Roles <span id="roleNavBadge" class="nav-badge" hidden></span></button>
+      </nav>
+      <nav class="section-tabs" data-section-tabs="stream" aria-label="Stream pages" hidden>
+        <button type="button" class="section-tab" data-view="twitch">Twitch</button>
+        <button type="button" class="section-tab" data-view="overlay">Overlay Editor</button>
+        <button type="button" class="section-tab" data-view="messages">Chat Messages</button>
+        <button type="button" class="section-tab" data-view="patchnotes">Patch Notes</button>
+      </nav>
+      <nav class="section-tabs" data-section-tabs="settings" aria-label="Settings pages" hidden>
+        <button type="button" class="section-tab" data-view="settings">General</button>
+        <button type="button" class="section-tab" data-view="profiles">Profiles</button>
+        <button type="button" class="section-tab" data-view="appearance">Appearance</button>
+        <button type="button" class="section-tab" data-view="backups">Backups</button>
+      </nav>
 
       <div id="notice" class="notice" hidden></div>
       <div id="catalogRecovery" class="notice error" hidden><span>The saved catalog changed. Reload it to continue; other editor drafts stay unchanged.</span> <button id="reloadSavedCatalogButton" class="button secondary small" type="button">Reload saved catalog</button></div>
@@ -515,31 +498,19 @@ Item Three</textarea></label>
       </section>
 
       <section id="overviewView" class="view active">
-        <div class="catalog-save-strip"><span data-catalog-save-status role="status">Catalog saved automatically</span><button data-catalog-retry class="button secondary small" type="button" hidden>Retry catalog save</button><button data-catalog-discard class="button secondary small" type="button" hidden>Discard catalog draft</button><button data-catalog-undo class="button secondary small" type="button" disabled>Undo last catalog change (this session)</button></div>
         <section class="panel stream-check" aria-labelledby="streamCheckTitle">
           <div id="streamCheckHeadline" class="stream-check-headline" data-tone="wait">
             <div role="status"><h2 id="streamCheckTitle">Checking your stream…</h2><p></p></div>
-            <button id="testRevealButton" type="button" class="button primary">Send test reveal</button>
+            <button id="testRevealButton" type="button" class="button primary" data-test-reveal>Send test reveal</button>
           </div>
           <ul id="streamCheckCards" class="stream-check-cards"></ul>
           <div class="stream-check-footer">
-            <span id="testRevealStatus" role="status">A test reveal spends no points and adds nothing to a viewer's collection.</span>
+            <span id="testRevealStatus" data-test-reveal-status role="status">A test reveal spends no points and adds nothing to a viewer's collection.</span>
+            <button id="openSetupButton" type="button" class="button secondary small">Setup steps</button>
             <button id="copyHelpReportButton" type="button" class="button secondary small">Copy help report</button>
           </div>
         </section>
-        <details id="streamSetupGuide" class="panel stream-setup-panel">
-          <summary><span class="panel-kicker">STREAM SETUP</span><span id="streamSetupTitle">Get ready to stream</span></summary>
-          <p class="panel-note">Work through these steps for each game. The checks above show what is working right now.</p>
-          <ol class="stream-setup-list">
-            <li><div><strong>Connect Twitch</strong><p>Sign in with your broadcaster account. Refresh your login if Twitch Settings asks you to.</p></div><button type="button" class="button secondary small" data-jump-view="twitch">Connect Twitch</button></li>
-            <li><div><strong>Configure your channel-point reward</strong><p>Save your game and enable rewards for its profile in Profiles. In Twitch, sync or attach a reward for that profile. Check the reward name and point cost.</p></div><div class="stream-setup-actions"><button type="button" class="button secondary small" data-jump-view="profiles">Open Profiles</button><button type="button" class="button secondary small" data-jump-view="twitch">Set up reward</button></div></li>
-            <li><div><strong>Add the overlay to OBS</strong><p>Open the Overlay Editor and follow Browser Source instructions using this profile's file path. Then choose <strong>Send test reveal</strong> above to see one in your scene.</p></div><button type="button" class="button secondary small" data-jump-view="overlay">Open Overlay Editor</button></li>
-            <li><div><strong>Verify a real reveal</strong><p>With CircuitOS running, ask a viewer to redeem the reward. Confirm the chat announcement, the reveal in your OBS scene, and the item in Viewer Inventory. A real redemption spends channel points and adds an item.</p></div><button type="button" class="button secondary small" data-jump-view="viewers">Check inventory</button></li>
-          </ol>
-        </details>
-        <div id="stats" class="stats-grid overview-stats"></div>
-
-        <article class="panel overview-action-panel">
+        <article id="actionPanel" class="panel overview-action-panel" hidden>
           <div class="panel-header">
             <div>
               <div class="panel-kicker">NEEDS ATTENTION</div>
@@ -548,6 +519,23 @@ Item Three</textarea></label>
           </div>
           <div id="actionCenter" class="action-list"></div>
         </article>
+        <div class="home-grid">
+          <section class="panel" aria-labelledby="homeRevealsTitle">
+            <h2 id="homeRevealsTitle">Latest reveals</h2>
+            <ul id="homeReveals" class="home-reveals"></ul>
+          </section>
+          <nav class="home-jobs" aria-label="Common jobs">
+            <button type="button" data-jump-view="collections"><strong>Add or edit items</strong><span id="homeItemCount"></span></button>
+            <button type="button" data-jump-view="overlay"><strong>Change the look</strong><span>Colors, text and size on stream</span></button>
+            <button type="button" data-jump-view="messages"><strong>Edit chat messages</strong><span>What CircuitOS says in chat</span></button>
+            <button type="button" data-jump-view="events"><strong>Start an event</strong><span>Items that only appear for a while</span></button>
+          </nav>
+        </div>
+        <details id="homeStats" class="home-stats">
+          <summary>Stats and rates</summary>
+        <div class="catalog-save-strip"><span data-catalog-save-status role="status">Catalog saved automatically</span><button data-catalog-retry class="button secondary small" type="button" hidden>Retry catalog save</button><button data-catalog-discard class="button secondary small" type="button" hidden>Discard catalog draft</button><button data-catalog-undo class="button secondary small" type="button" disabled>Undo last catalog change (this session)</button></div>
+        <div id="stats" class="stats-grid overview-stats"></div>
+
 
         <div class="overview-grid">
           <article class="panel overview-rate-panel">
@@ -625,6 +613,7 @@ Item Three</textarea></label>
           </article>
         </div>
         <button id="showSystemCheckButton" class="button secondary small overview-restore" type="button" hidden>Show System Check card</button>
+        </details>
       </section>
 
       <section id="economyView" class="view">
@@ -1119,7 +1108,7 @@ Item Three</textarea></label>
           <article class="panel">
             <div class="panel-kicker">PREFERENCES</div>
             <h2>Panel Preferences</h2>
-            <label class="toggle"><input id="hideSystemCheckSetting" type="checkbox"><span></span> Hide the System Check card on the Overview</label>
+            <label class="toggle"><input id="hideSystemCheckSetting" type="checkbox"><span></span> Hide the System Check card on Home</label>
           </article>
         </div>
       </section>
@@ -1146,6 +1135,7 @@ Item Three</textarea></label>
     </article>
   </template>
 
+  <script src="setup.js"></script>
   <script src="app.js"></script>
   <script src="stream-check.js"></script>
 </body>

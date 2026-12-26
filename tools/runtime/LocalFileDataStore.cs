@@ -386,6 +386,12 @@ internal sealed class LocalFileDataStore : ILocalDataStore
         WriteFileAtomic(Path.Combine(overlayDir, "overlay-state.json"), state, keepRollingBackup: false);
     }
 
+    public JsonObject? ReadOverlayState(string profileId)
+    {
+        try { return JsonNode.Parse(File.ReadAllText(Path.Combine(GetProfilePath(profileId), "overlay", "overlay-state.json"))) as JsonObject; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { return null; }
+    }
+
     // Crash-safe write: serialize to a temp file, re-parse to validate, then atomically swap into
     // place (File.Replace on NTFS is atomic). A direct File.WriteAllText can leave a half-written,
     // unparseable file if the process dies mid-write — unacceptable for live inventory. When

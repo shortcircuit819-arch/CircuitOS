@@ -34,6 +34,7 @@ function describeStreamCheck(check) {
   }[reward.state] || { tone: "wait", title: "Checking the reward", detail: "" };
 
   const lastSeen = overlay.lastSeenSeconds == null ? ""
+    : overlay.lastSeenSeconds < 10 ? " Last seen just now."
     : overlay.lastSeenSeconds < 60 ? ` Last seen ${overlay.lastSeenSeconds} seconds ago.`
       : ` Last seen ${Math.round(overlay.lastSeenSeconds / 60).toLocaleString()} minutes ago.`;
   const overlayCard = {
@@ -61,9 +62,9 @@ function streamCheckActions() {
       const profile = (profilesData.profiles || []).find(item => item.id === streamCheck.profileId);
       if (profile) await toggleProfileLive(profile.id, profile.name, true);
     }],
-    reward: ["Open Twitch settings", () => switchView("twitch")],
-    obs: ["Show me how", () => switchView("overlay")],
-    overlay: ["Open Overlay Editor", () => switchView("overlay")],
+    reward: ["Open Twitch settings", () => { closeSetup(); switchView("twitch"); }],
+    obs: ["Show me how", () => openSetup(3)],
+    overlay: ["Open Overlay Editor", () => { closeSetup(); switchView("overlay"); }],
     help: ["Copy help report", copyHelpReport]
   };
 }
@@ -94,8 +95,9 @@ function renderStreamCheck(force = false) {
     headline.dataset.tone = streamCheckFailed ? "bad" : "wait";
     headline.querySelector("h2").textContent = text;
     headline.querySelector("p").textContent = streamCheckFailed ? "Close CircuitOS and open it again." : "";
-    list.replaceChildren();
+    document.querySelectorAll(".stream-check-cards").forEach(node => node.replaceChildren());
     renderedStreamCheck = "";
+    if (setupIsOpen()) updateSetupButtons();
     return;
   }
   const view = describeStreamCheck(streamCheck);
@@ -110,12 +112,18 @@ function renderStreamCheck(force = false) {
   const testButton = document.getElementById("testRevealButton");
   testButton.classList.toggle("primary", view.headline.tone !== "bad");
   testButton.classList.toggle("secondary", view.headline.tone === "bad");
-  list.replaceChildren(...view.cards.map(card => {
+  renderStreamCards(list, view.cards);
+  document.querySelectorAll("[data-setup-checks]").forEach(node => renderStreamCards(node, setupChecksForStep(view.cards, Number(node.dataset.setupChecks))));
+  if (setupIsOpen()) updateSetupButtons();
+}
+
+function renderStreamCards(list, cards) {
+  list.replaceChildren(...cards.map(card => {
     const item = element("li", "stream-check-card");
     item.dataset.tone = card.tone;
     const word = { good: "Working", bad: "Needs fixing", todo: "To do", wait: "Waiting" }[card.tone];
     item.append(element("span", "stream-check-state", word), element("strong", "", card.title), element("p", "", card.detail || ""));
-    const button = card.action ? streamCheckButton(card.action, card.tone === "bad") : null;
+    const button = card.action ? streamCheckButton(card.action, card.tone === "bad" || (card.tone === "todo" && list.dataset.setupChecks)) : null;
     if (button) item.append(button);
     return item;
   }));
@@ -135,15 +143,60 @@ async function refreshStreamCheck(force = false) {
   }
   renderStreamCheck(force);
   confirmTestReveal();
+  if (document.getElementById("overviewView").classList.contains("active")) await refreshLatestReveals();
+}
+
+function revealAge(value, now = Date.now()) {
+  const minutes = Math.floor((now - new Date(value).getTime()) / 60000);
+  if (!Number.isFinite(minutes)) return "";
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)} hr ago`;
+  const days = Math.floor(minutes / 1440);
+  return `${days} day${days === 1 ? "" : "s"} ago`;
+}
+
+function revealOutcome(reveal) {
+  if (reveal.newlyCompleted) return { text: "Collection complete", tone: "good" };
+  if (reveal.rareLabel) return { text: reveal.rareLabel, tone: "rare" };
+  if (reveal.isDuplicate) return { text: `Duplicate x${Math.max(2, Number(reveal.quantity) || 2)}`, tone: "" };
+  return { text: "New", tone: "good" };
+}
+
+let renderedReveals = "";
+async function refreshLatestReveals() {
+  let reveals;
+  try {
+    const response = await fetch("/api/overlay/recent", { cache: "no-store" });
+    if (!response.ok) return;
+    reveals = (await response.json()).reveals || [];
+  } catch { return; }
+  const rows = reveals.slice(0, 5).map(reveal => ({ ...reveal, age: revealAge(reveal.updatedAtUtc), outcome: revealOutcome(reveal) }));
+  const signature = JSON.stringify(rows);
+  if (signature === renderedReveals) return;
+  renderedReveals = signature;
+  const list = document.getElementById("homeReveals");
+  if (!rows.length) {
+    list.replaceChildren(element("li", "home-reveals-empty", "Nothing yet. Each reveal shows up here when a viewer redeems your reward."));
+    return;
+  }
+  list.replaceChildren(...rows.map(reveal => {
+    const row = element("li", "home-reveal");
+    const outcome = element("span", "home-reveal-outcome", reveal.outcome.text);
+    outcome.dataset.tone = reveal.outcome.tone;
+    const item = [...(Array.isArray(reveal.variantLabels) ? reveal.variantLabels : []), reveal.partName].filter(Boolean).join(" ");
+    row.append(element("strong", "", reveal.viewerName || "Viewer"), element("span", "", item), outcome, element("small", "", reveal.age));
+    return row;
+  }));
 }
 
 function setTestRevealStatus(text) {
-  document.getElementById("testRevealStatus").textContent = text;
+  document.querySelectorAll("[data-test-reveal-status]").forEach(node => { node.textContent = text; });
 }
 
 async function sendTestReveal() {
-  const button = document.getElementById("testRevealButton");
-  button.disabled = true;
+  const buttons = document.querySelectorAll("[data-test-reveal]");
+  buttons.forEach(button => { button.disabled = true; });
   window.clearTimeout(testRevealTimer);
   setTestRevealStatus("Sending…");
   try {
@@ -166,7 +219,7 @@ async function sendTestReveal() {
     testRevealId = "";
     setTestRevealStatus(error.message);
   } finally {
-    button.disabled = false;
+    buttons.forEach(button => { button.disabled = false; });
   }
 }
 
@@ -214,7 +267,7 @@ async function checkForUpdateQuietly() {
 }
 
 function initializeStreamCheck() {
-  document.getElementById("testRevealButton").addEventListener("click", sendTestReveal);
+  document.querySelectorAll("[data-test-reveal]").forEach(button => button.addEventListener("click", sendTestReveal));
   document.getElementById("copyHelpReportButton").addEventListener("click", copyHelpReport);
   document.getElementById("updateReadyButton").addEventListener("click", () => { switchView("settings"); checkForUpdates(); });
   renderStreamCheck();

@@ -65,6 +65,8 @@ internal interface ILocalDataStore : IDataStore
     // local-filesystem concept (OBS reads it via file://), so it lives on ILocalDataStore even
     // when game data is served from the cloud.
     void WriteOverlayState(string profileId, JsonObject state);
+    // The last state written for this profile, or null when there is none or it can't be read.
+    JsonObject? ReadOverlayState(string profileId);
 }
 
 internal static class DataKeys

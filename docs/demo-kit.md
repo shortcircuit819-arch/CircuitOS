@@ -10,7 +10,7 @@ Free assets for showing CircuitOS to your community. Screenshots use the real 1.
 
 ## Set up your stream
 
-![Get ready to stream guide](media/setup-guide.png)
+![Picking a ready-made game during setup](media/setup-guide.png)
 
 ## Customize your game
 

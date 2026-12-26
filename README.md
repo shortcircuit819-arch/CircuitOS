@@ -41,9 +41,9 @@ Circuit Components, an electronics-themed collection, is included to get you sta
 ## Start streaming
 
 1. Download **`CircuitOS-win-Setup.exe`** from the [latest release](https://github.com/shortcircuit819-arch/CircuitOS/releases/latest) and install it.
-2. Complete the setup wizard and customize your collection.
-3. Connect Twitch and configure the channel-point reward. Native integration handles redemptions and chat; no scripts or developer account are needed.
-4. Add the overlay to OBS using **Overlay Editor → OBS Setup**. See the [OBS guide](docs/obs-lower-quarter.md).
+2. Pick a ready-made game or type your own list of items.
+3. Sign in with Twitch and turn on rewards. Native integration handles redemptions and chat; no scripts or developer account are needed.
+4. Add the overlay to OBS and send a test reveal; setup shows the path to paste. See the [OBS guide](docs/obs-lower-quarter.md).
 
 You need **Windows x64** and a Twitch channel with **channel-point rewards available** for live redemptions. OBS displays the optional stream overlay. The .NET runtime is bundled; the app uses Microsoft Edge WebView2. CircuitOS is an independent project, not an official Twitch or OBS product.
 

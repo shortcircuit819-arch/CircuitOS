@@ -5,7 +5,7 @@ The optional lower-quarter shows the latest successful redemption for about
 20 seconds.
 
 1. Connect your Twitch account inside CircuitOS first.
-2. Open CircuitOS and go to the Overlay Editor section.
+2. Open CircuitOS and go to Stream, then Overlay Editor.
 3. Find the "OBS SETUP" panel — it shows the exact file path for this install.
 4. In OBS, add a Browser source.
 5. Enable Local file.

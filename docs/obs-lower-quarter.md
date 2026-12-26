@@ -50,7 +50,7 @@ save and normal redemption messages.
 
 ## Check it before you stream
 
-The Overview shows whether Twitch, the channel-point reward and the overlay in
+Home shows whether Twitch, the channel-point reward and the overlay in
 OBS are working. **Send test reveal** puts a sample on the overlay without
 spending points or changing a viewer, and says whether OBS showed it.
 
@@ -61,6 +61,6 @@ to shut down while hidden only reports while it is visible.
 When several viewers redeem together, their reveals are shown one after
 another, each for a shorter time.
 
-If something goes wrong, **Copy help report** on the Overview collects the
+If something goes wrong, **Copy help report** on Home collects the
 status and recent log lines without viewer names or logins. The log itself is
 `logs\circuitos.log` in the data folder.

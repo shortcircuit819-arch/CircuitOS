@@ -2,7 +2,12 @@
 
 Development notes; not published.
 
-- The Overview answers "am I ready to go live?" with live checks for Twitch, the reward and the overlay in OBS. Each problem has one button that fixes it or shows where.
+- Setup starts from a ready-made game, shows its reveal, then walks through Twitch, OBS and a test reveal. "Start with my own list" is still there.
+- Home shows the live checks, the latest reveals and the most common jobs. Charts and rates moved under **Stats and rates**.
+- The menu has five items: Home, Game, Viewers, Stream and Settings. Every page is still there as a tab.
+- The overlay uses the game's own words, such as "New treat". Renaming your items updates them; labels you typed yourself never change.
+- The overlay's panel color, lines and glow now follow the colors set in the Overlay Editor. If you changed those colors before, check how your overlay looks.
+- Home answers "am I ready to go live?" with live checks for Twitch, the reward and the overlay in OBS. Each problem has one button that fixes it or shows where.
 - The Twitch page shows the real connection. A saved login no longer counts as connected.
 - **Send test reveal** shows a sample on stream without spending points or changing a viewer, and reports whether OBS showed it.
 - Reveals from several viewers at once are shown one after another instead of replacing each other.

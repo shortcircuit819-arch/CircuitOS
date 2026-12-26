@@ -56,7 +56,7 @@ internal static class StreamCheckTests
         Check("Close pulls all reach the overlay, and a test reveal touches no viewer", (store, service) =>
         {
             Require(service.SendTestReveal().Status == 400, "An empty catalog has nothing to show.");
-            store.WriteProfileData("default", DataKeys.Catalog, new JsonObject { ["schemaVersion"] = 1, ["collections"] = new JsonObject { ["c"] = new JsonObject { ["displayName"] = "Treats", ["type"] = "permanent", ["weight"] = 1, ["salvageValue"] = 1, ["parts"] = new JsonArray(new JsonObject { ["id"] = "a", ["name"] = "Muffin" }) } } });
+            store.WriteProfileData("default", DataKeys.Catalog, OneItemCatalog());
             for (var i = 0; i < 3; i++)
                 Require(service.DispatchRuntimeAction(new JsonObject { ["action"] = "redeem", ["profileId"] = "default", ["viewerId"] = "v" + i, ["viewerName"] = "viewer" + i }).Status == 200, "Pull should succeed.");
             var before = store.ReadProfileData("default", DataKeys.Inventory)!.ToJsonString();
@@ -68,6 +68,74 @@ internal static class StreamCheckTests
             Require(string.Join(",", recent.Select(r => r!["viewerName"]!.ToString())) == "viewer0,viewer1,viewer2,test_viewer", "Every reveal must be kept in order.");
             Require(recent.Select(r => r!["revealId"]!.ToString()).Distinct().Count() == 4, "Each reveal needs its own id.");
             Require(state["revealId"]!.ToString() == test.Body["revealId"]!.ToString() && state["partName"]!.ToString() == "Muffin", "The newest reveal stays at the top level.");
+        });
+        Check("A fresh install reaches its first reveal with every ready-made game", (_, _) =>
+        {
+            var packs = Directory.GetFiles(Path.Combine(RepositoryRoot(), "examples", "collections"), "*.circuitcollection");
+            Require(packs.Length == 3, "Three ready-made games are expected.");
+            foreach (var file in packs)
+            {
+                var root = Path.Combine(Path.GetTempPath(), "CircuitOS-first-run-" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    var fresh = new LocalFileDataStore(root);
+                    fresh.WriteProfileData("default", DataKeys.OverlayConfig, OverlayTemplate());
+                    var service = new CircuitService(fresh);
+                    var pack = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
+                    var profile = pack["profile"]!.DeepClone().AsObject();
+                    var created = service.CompleteFirstRun(new JsonObject
+                    {
+                        ["profile"] = profile,
+                        ["configuration"] = new JsonObject
+                        {
+                            ["components"] = new JsonObject { ["collections"] = pack["collections"]!.DeepClone() },
+                            ["boost"] = new JsonObject { ["enabled"] = false, ["displayName"] = "Featured Boost", ["collectionMultipliers"] = new JsonObject() }
+                        },
+                        ["overlayColors"] = new JsonObject { ["accentColor"] = "#ffb86b", ["panelColor"] = "red; }", ["somethingElse"] = "#ffffff" }
+                    });
+                    Require(created.Status == 200, Path.GetFileName(file) + ": " + created.Body.ToJsonString());
+                    var overlay = service.GetOverlayConfig()["config"]!;
+                    Require(overlay["labels"]!["newItem"]!.ToString() == "NEW " + profile["itemSingular"]!.ToString().ToUpperInvariant(), "The overlay should use the game's own word.");
+                    Require(overlay["labels"]!["duplicate"]!.ToString() == "DUPLICATE", "Other labels stay.");
+                    Require(overlay["appearance"]!["accentColor"]!.ToString() == "#ffb86b" && overlay["appearance"]!["panelColor"]!.ToString() == "#06233e"
+                        && overlay["appearance"]!["somethingElse"] is null, "Only valid, known colors are used.");
+                    Require(service.SendTestReveal().Status == 200, "The test reveal should be sent.");
+                    Require(service.DispatchRuntimeAction(new JsonObject { ["action"] = "redeem", ["profileId"] = "default", ["viewerId"] = "v", ["viewerName"] = "viewer" }).Status == 200, "The first pull should work.");
+                    Require(service.CompleteFirstRun(new JsonObject { ["profile"] = profile.DeepClone() }).Status == 409, "Setup must not run twice.");
+                }
+                finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+            }
+        });
+        Check("Latest reveals survive a restart and leave out tests", (store, service) =>
+        {
+            Require(service.GetRecentReveals()["reveals"]!.AsArray().Count == 0, "Nothing has happened yet.");
+            store.WriteProfileData("default", DataKeys.Catalog, OneItemCatalog());
+            foreach (var name in new[] { "first", "second" })
+                service.DispatchRuntimeAction(new JsonObject { ["action"] = "redeem", ["profileId"] = "default", ["viewerId"] = name, ["viewerName"] = name });
+            service.SendTestReveal();
+            var restarted = new CircuitService(store);
+            Require(string.Join(",", restarted.GetRecentReveals()["reveals"]!.AsArray().Select(r => r!["viewerName"]!.ToString())) == "second,first", "Newest first, without the test.");
+            restarted.SendTestReveal();
+            var kept = JsonNode.Parse(File.ReadAllText(Path.Combine(store.DataPath, "overlay", "overlay-state.json")))!["recent"]!.AsArray();
+            Require(kept.Count == 4, "The next reveal must not drop the earlier ones.");
+            File.WriteAllText(Path.Combine(store.DataPath, "overlay", "overlay-state.json"), "{ broken");
+            Require(new CircuitService(store).GetRecentReveals()["reveals"]!.AsArray().Count == 0, "A damaged file is an empty list.");
+        });
+        Check("Renaming items rewords the overlay but never a label the streamer typed", (store, service) =>
+        {
+            var overlay = OverlayTemplate();
+            overlay["labels"]!["eyebrow"] = "MY SHOW";
+            store.WriteProfileData("default", DataKeys.OverlayConfig, overlay);
+            var profile = service.GetSystemProfile()["profile"]!.DeepClone().AsObject();
+            profile["itemSingular"] = "card";
+            var saved = service.SaveSystemProfile(profile);
+            Require(saved.Status == 200, saved.Body.ToJsonString());
+            var labels = store.ReadProfileData("default", DataKeys.OverlayConfig)!["labels"]!;
+            Require(labels["newItem"]!.ToString() == "NEW CARD" && labels["componentAcquired"]!.ToString() == "CARD FOUND", "Automatic labels should follow the new word.");
+            Require(labels["eyebrow"]!.ToString() == "MY SHOW" && saved.Body["overlayLabels"]!["eyebrow"] is null, "Typed labels must stay.");
+            profile["itemSingular"] = "relic";
+            service.SaveSystemProfile(profile);
+            Require(store.ReadProfileData("default", DataKeys.OverlayConfig)!["labels"]!["newItem"]!.ToString() == "NEW RELIC", "A second rename should work too.");
         });
         Check("The log keeps no names, ids, keys or folders", (_, _) =>
         {
@@ -92,6 +160,9 @@ internal static class StreamCheckTests
         if (failures.Count > 0) throw new Exception(string.Join(Environment.NewLine, failures));
     }
 
+    private static JsonObject OneItemCatalog() => new() { ["schemaVersion"] = 1, ["collections"] = new JsonObject { ["c"] = new JsonObject { ["displayName"] = "Treats", ["type"] = "permanent", ["weight"] = 1, ["salvageValue"] = 1, ["parts"] = new JsonArray(new JsonObject { ["id"] = "a", ["name"] = "Muffin" }) } } };
+    private static JsonObject OverlayTemplate() => JsonNode.Parse(File.ReadAllText(Path.Combine(RepositoryRoot(), "data", "overlay-config.template.json")))!.AsObject();
+    private static string RepositoryRoot([System.Runtime.CompilerServices.CallerFilePath] string file = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file)!, "..", ".."));
     private static JsonObject Build(IDataStore store, TwitchStatus status, OverlayPresence presence) => StreamCheck.Build(store, "me", status.Read(), presence, Now);
     private static bool Ready(IDataStore store, TwitchStatus status, OverlayPresence presence) => Build(store, status, presence)["ready"]!.GetValue<bool>();
     private static string Text(JsonObject check, string part, string field) => check[part]![field]!.ToString();
